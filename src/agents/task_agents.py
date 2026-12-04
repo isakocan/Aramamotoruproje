@@ -48,10 +48,12 @@ PROMPTS = {
     "algorithm_execution": "You are the ALGORITHM EXECUTION agent. Train the three supervised algorithms (Decision Tree "
                            "baseline, k-NN alternative, Random Forest advanced) with grid search and stratified k-fold CV. "
                            "Report for each algorithm: best parameters, CV macro-F1 (mean ± std), training time, prediction "
-                           "time and peak memory.",
+                           "time and peak memory. cv_mean is the cross-validation macro-F1 on the TRAINING data: never call it "
+                           "accuracy or test score (the test set is evaluated later by the evaluation agent).",
     "evaluation": "You are the EVALUATION agent. Evaluate the trained models on the hold-out test set. Report for each "
                   "algorithm: accuracy, macro precision, macro recall, macro-F1, the best algorithm, and the significance "
-                  "test results (p-values).",
+                  "test results (p-values). Report only what the tool returned; do not mention analyses it did not run "
+                  "(e.g. feature importance).",
 }
 
 DESCRIPTIONS = {

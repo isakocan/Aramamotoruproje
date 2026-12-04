@@ -31,7 +31,7 @@ def reported_numbers(results: list[dict]) -> set[float]:
     return out
 
 
-def _supported(token: str, known: set[float]) -> bool:
+def _supported(token: str, known: set[float], percent: bool = False) -> bool:
     cands = []
     if "," in token:                       # Türkçe ondalık: 0,55
         cands.append(token.replace(",", "."))
@@ -45,13 +45,19 @@ def _supported(token: str, known: set[float]) -> bool:
         d = len(c.split(".")[1]) if "." in c else 0
         tol = 0.5 * 10 ** (-d) + 1e-9
         for v in known:
-            if abs(x - v) <= tol or abs(x - 100 * v) <= tol or abs(x - v / 1000) <= tol:
+            if abs(x - v) <= tol or (percent and abs(x - 100 * v) <= tol):
                 return True
     return False
 
 
 def unsupported_numbers(text: str, known: set[float]) -> list[str]:
-    return [t for t in NUM_RE.findall(str(text)) if not _supported(t, known)]
+    text = str(text)
+    bad = []
+    for m in NUM_RE.finditer(text):
+        around = text[max(0, m.start() - 1):m.end() + 2]
+        if not _supported(m.group(1), known, percent="%" in around):
+            bad.append(m.group(1))
+    return bad
 
 
 def make_number_check(get_results, who: str):

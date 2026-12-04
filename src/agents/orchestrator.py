@@ -153,6 +153,12 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
             question: The question to the user, in the user's language.
             kind: One of "plan", "outlier_removal", "other".
         """
+        outlier_q = kind == "outlier_removal" or (kind != "plan" and "outlier" in question.lower())
+        if outlier_q and state.status.get("outlier_detection") == "pending":
+            msg = ("REFUSED: do not ask the user yet. Call outlier_detection_agent first (it only detects and "
+                   "removes nothing). Ask about removal only after its report, quoting how many outliers it found.")
+            state.emit("refused", "main_agent", msg)
+            return msg
         answer = state.ask(question)
         yes, no = bool(YES.search(answer)), bool(NO.search(answer))
         decision = "APPROVED" if yes and not no else ("REJECTED" if no else "UNCLEAR")

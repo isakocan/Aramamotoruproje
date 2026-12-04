@@ -39,3 +39,10 @@ def test_task_agent_refused_without_plan_approval(tmp_path):
     assert t.forward("filter").startswith("REFUSED: the user has not approved")
     st.plan_approved = True
     assert "prerequisite step 1" in t.forward("filter")
+
+
+def test_number_check_percent_needs_sign():
+    from src.agents.checks import unsupported_numbers
+    known = {0.3912, 0.381, 10000.0, 3912.0}
+    assert unsupported_numbers("39.120 eğitim", known) == ["39.120"]
+    assert unsupported_numbers("%39.12 ve 39.12% ve 3.912 kayıt, 10.000 test, 0.381", known) == []
