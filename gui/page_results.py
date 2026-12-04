@@ -12,6 +12,7 @@ import streamlit as st
 
 from gui.common import ALGO_COLORS, ROOT, kpi, list_runs, run_label, setup
 from src import figures
+from src.tools.evaluation import tree_rules
 from src.workspace import read_json
 
 setup("📈 Results & Analysis", "Decision Tree (baseline) · k-NN (alternatif) · Random Forest (gelişmiş) — aynı veri, aynı ölçütler")
@@ -44,7 +45,7 @@ kpi(cols[-1], "Test seti", f'{R["test_records"]:,}'.replace(",", "."),
 st.write("")
 
 tabs = st.tabs(["Karşılaştırma", "Confusion matrix", "Süre & bellek", "Anlamlılık & CV", "Örnek tahminler",
-                "Veri akışı", "Deneyler", "Dışa aktar"])
+                "Veri akışı", "Deneyler", "Dışa aktar", "Karar ağacı"])
 
 with tabs[0]:
     rows = []
@@ -180,3 +181,20 @@ with tabs[7]:
     g = st.columns(2)
     for i, (name, fn) in enumerate(figures.ALL.items()):
         g[i % 2].image(figures.to_png(fn(R)), caption=name)
+
+with tabs[8]:
+    st.markdown("Eğitilmiş **Decision Tree**'nin ilk seviyeleri (öğrenilen kurallar). `w:` kelime n-gramı, `c:` karakter "
+                "n-gramı (TF-IDF ağırlığı), `hc_` el yapımı öznitelik. `c:iad <= 0.012` → yorumda pratikte *iad(e)* geçmiyor.")
+    depth = st.slider("Gösterilecek derinlik", 1, 5, 3)
+    tr = tree_rules(str(run), depth)
+    if tr["status"] != "ok":
+        st.info(tr["error"])
+    else:
+        st.caption(f'Ağacın tamamı: derinlik {tr["tree_depth"]}, {tr["leaves"]:,} yaprak'.replace(",", "."))
+        a, b = st.columns([3, 2])
+        a.code(tr["rules"], language=None)
+        imp = pd.DataFrame(tr["top_features"])
+        fig = px.bar(imp[::-1], x="importance", y="feature", orientation="h", color_discrete_sequence=[ALGO_COLORS["decision_tree"]],
+                     title="En önemli 10 öznitelik", height=420)
+        fig.update_layout(xaxis_title="önem (Gini)", yaxis_title="", margin=dict(t=40, b=10))
+        b.plotly_chart(fig, width="stretch")

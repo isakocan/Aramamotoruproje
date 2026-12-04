@@ -18,6 +18,7 @@ from smolagents import Tool, ToolCallingAgent, tool
 from smolagents.monitoring import LogLevel
 
 from ..config import get_by_path, resolve, set_by_path
+from ..tools.evaluation import tree_rules
 from ..workspace import load_report, load_run_config, path
 from .checks import make_number_check, reported_numbers, unsupported_numbers
 from .llm import LoggedModel
@@ -40,7 +41,8 @@ MAIN_PROMPT = """You are the MAIN AGENT (orchestrator) of a multi-agent data sci
 Goal: star-rating prediction (1-5) for Turkish e-commerce reviews (MüşteriYorumları) with supervised learning,
 comparing Decision Tree (baseline), k-NN (alternative) and Random Forest (advanced).
 
-Your tools: one tool per task agent, plus ask_user, update_config, get_config, workflow_status and previous_results.
+Your tools: one tool per task agent, plus ask_user, update_config, get_config, workflow_status, previous_results
+and show_tree_rules (the learned Decision Tree rules).
 Workflow order: 1 transformation_agent -> 2 filtering_agent -> 3 feature_extraction_agent ->
 4 outlier_detection_agent (detect, then apply the user's decision) -> 5 algorithm_execution_agent -> 6 evaluation_agent.
 
@@ -50,6 +52,13 @@ Rules:
   answer it directly: use previous_results for results of finished runs, get_config for settings, workflow_status for
   progress, and your own knowledge only for general explanations. Do NOT start a workflow and do NOT ask for a plan
   for a question. Only a request to run (or re-run) the workflow starts one.
+- Implemented algorithms are ONLY the ones under config "algorithms": decision_tree, knn, random_forest and
+  naive_bayes (ComplementNB, disabled by default; enable it with update_config("algorithms.naive_bayes.enabled",
+  "true") and re-run agents 5-6). Anything else (SVM, logistic regression, BERT, XGBoost...) is NOT implemented: say
+  so and offer Naive Bayes or a parameter change instead. Never start a workflow for an algorithm that does not exist.
+- If a request cannot be done with your tools, say so plainly in one or two sentences and say what you can do
+  instead. Never start task agents for requests that are not about running the workflow, and do not ask the user
+  to choose between options you cannot produce.
 - Before starting a new workflow, call ask_user(kind="plan") with a short numbered plan (one step per line) and the
   approval question.
 - Start exactly ONE task agent per step and wait for its report. Read the report, decide if it is acceptable
@@ -233,18 +242,39 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
                            "plan_approved": state.plan_approved,
                            "outlier_removal_approved": state.outlier_removal_approved}, ensure_ascii=False)
 
+    def latest_run(require: str):
+        """Bu oturumun run klasörü (dosya varsa), yoksa dosyası olan en son run."""
+        if state.run_dir and (Path(state.run_dir) / require).exists():
+            return Path(state.run_dir)
+        rd = resolve(state.cfg["run"]["runs_dir"])
+        done = [p for p in rd.iterdir() if (p / require).exists()] if rd.exists() else []
+        return max(done, key=lambda p: (p / require).stat().st_mtime) if done else None
+
+    @tool
+    def show_tree_rules(max_depth: int = 3) -> str:
+        """Shows the first levels of the trained Decision Tree as text rules (the 'discovered rules'), plus its 10 most
+        important features. Feature names: w:... word n-gram TF-IDF weight, c:... character n-gram, hc_... handcrafted
+        feature scaled 0-1. A split like "c:iad <= 0.012" means the review (almost) does not contain "iad" (as in iade).
+        Put the returned rules text into your answer inside a code block, then explain the top splits briefly.
+
+        Args:
+            max_depth: How many levels of the tree to show (1-5).
+        """
+        run = latest_run("05_models/decision_tree.joblib")
+        if run is None:
+            return "No trained Decision Tree yet. Offer to run the workflow."
+        out = tree_rules(str(run), max(1, min(int(max_depth), 5)))
+        state.tool_results.setdefault("main_agent", []).append(out)
+        return json.dumps(out, ensure_ascii=False)
+
     @tool
     def previous_results() -> str:
         """Returns the test-set results of the current run, or of the most recent finished run if this conversation
         has not finished one yet: accuracy, macro-F1, training/prediction time, memory and best parameters of each
         algorithm, the best algorithm and the significance tests. Use it to answer questions about results."""
-        run = state.run_dir if state.run_dir and path(state.run_dir, "results").exists() else None
+        run = latest_run("06_results.json")
         if run is None:
-            rd = resolve(state.cfg["run"]["runs_dir"])
-            done = [p for p in rd.iterdir() if (p / "06_results.json").exists()] if rd.exists() else []
-            if not done:
-                return "No finished run yet. Offer to run the workflow."
-            run = max(done, key=lambda p: (p / "06_results.json").stat().st_mtime)
+            return "No finished run yet. Offer to run the workflow."
         R = json.loads(path(run, "results").read_text(encoding="utf-8"))
         out = {"run": Path(run).name, "data_fraction": load_run_config(run)["run"]["data_fraction"],
                "test_records": R["test_records"], "best_by_macro_f1": R["best_by_macro_f1"],
@@ -268,7 +298,7 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
         prompt += f"\nDisabled task agents in this configuration: {', '.join(disabled)}."
     all_results = lambda: [r for rs in state.tool_results.values() for r in rs]  # noqa: E731
     return ToolCallingAgent(
-        tools=[*task_tools, ask_user, update_config, get_config, workflow_status, previous_results],
+        tools=[*task_tools, ask_user, update_config, get_config, workflow_status, previous_results, show_tree_rules],
         model=LoggedModel("main_agent", state, llm["main_model"], llm),
         instructions=prompt,
         max_steps=state.cfg["agents"]["main_max_steps"],

@@ -38,7 +38,7 @@ with st.sidebar:
         st.caption("Kapalı: " + ", ".join(off) + ". Outlier Detection kapalıysa eğitim temizlenmemiş veriyle yapılır; "
                    "1–3 veya 5 kapalıysa sonraki ajanlar onların çıktısı olmadan çalışamaz.")
     running = ss.thread is not None and ss.thread.is_alive()
-    if st.button("🆕 Yeni iş akışı", width="stretch", disabled=running):
+    if st.button("🆕 Yeni iş akışı", width="stretch", help="Mevcut sohbeti bırakıp yenisini başlatır"):
         ss.sess, ss.thread = None, None
         st.rerun()
     if ss.sess and ss.sess.state.run_dir:

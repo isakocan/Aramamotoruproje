@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import itertools
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -91,3 +92,22 @@ def evaluate_models(run_dir: str, cfg: dict) -> dict:
         "significance": tests,
         "results_file": str(path(run_dir, "results")),
     })
+
+
+def tree_rules(run_dir: str, max_depth: int = 3) -> dict:
+    """Eğitilmiş Decision Tree'nin ilk `max_depth` seviyesini okunur kurallar olarak döndürür.
+    w:… = kelime n-gram TF-IDF ağırlığı, c:… = karakter n-gram, hc_… = el yapımı öznitelik (0–1 ölçekli).
+    "w:iade <= 0.02" pratikte "yorumda 'iade' kelimesi (neredeyse) yok" demektir."""
+    from sklearn.tree import export_text
+
+    model_file = path(run_dir, "models_dir") / "decision_tree.joblib"
+    if not model_file.exists():
+        return {"status": "failed", "error": "Decision Tree model not found in this run (run algorithm execution first)."}
+    tree = joblib.load(model_file)
+    names = list(joblib.load(path(run_dir, "vectorizer"))["names"])
+    text = export_text(tree, feature_names=names, class_names=[f"{c}★" for c in tree.classes_],
+                       max_depth=int(max_depth), decimals=3, show_weights=False)
+    imp = sorted(zip(names, tree.feature_importances_), key=lambda t: -t[1])[:10]
+    return {"status": "ok", "run": Path(run_dir).name, "tree_depth": int(tree.get_depth()), "leaves": int(tree.get_n_leaves()),
+            "shown_depth": int(max_depth), "rules": text,
+            "top_features": [{"feature": n, "importance": round(float(v), 4)} for n, v in imp]}

@@ -33,6 +33,12 @@ Hızlı gösterim için kenar çubuğunda **Veri oranı %10** seç (≈2 dk). Ta
 sözlüğüne `"mean_words_train": round(float(train["n_words"].mean()), 2),` satırını ekle. Tool sonucu otomatik olarak ana ajana ve
 GUI'ye gider; sayı kontrolü de bu yeni sayıyı tanır.
 
+## Sohbette sorulabilecekler
+- Sonuç soruları ("en iyi model hangisi?", "kullanılan algoritmalar nelerdi?") → ana ajan `previous_results` ile son çalıştırmadan cevaplar, plan sormaz.
+- "Decision tree'nin kurallarını göster" → `show_tree_rules` ağacın ilk seviyelerini ve en önemli öznitelikleri verir. Aynısı Results ekranında **Karar ağacı** sekmesinde.
+- Olmayan bir şey (ör. "SVM dene") → olmadığını söyler, Naive Bayes'i açmayı önerir.
+- Sohbet takılırsa kenar çubuğundaki **Yeni iş akışı** her zaman çalışır.
+
 ## Etkisini açıklarken
 - **k büyüdükçe** (k-NN) gürültü azalır, sonuç önce iyileşir sonra yavaş düşer; tahmin süresi k'dan neredeyse bağımsız (bütün mesafeler zaten hesaplanıyor).
 - **max_depth küçülürse** ağaç basitleşir: hızlı ama zayıf; çok büyürse ezberler.
