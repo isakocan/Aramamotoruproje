@@ -8,6 +8,7 @@ Ana ajan görev ajanlarını birer tool gibi görür (TaskAgentTool). Bu sarmala
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
 import time
 import traceback
@@ -16,8 +17,8 @@ import yaml
 from smolagents import Tool, ToolCallingAgent, tool
 from smolagents.monitoring import LogLevel
 
-from ..config import get_by_path, set_by_path
-from ..workspace import load_report, path
+from ..config import get_by_path, resolve, set_by_path
+from ..workspace import load_report, load_run_config, path
 from .checks import make_number_check, reported_numbers, unsupported_numbers
 from .llm import LoggedModel
 from .state import TASK_TITLES, TASKS, WorkflowState
@@ -26,17 +27,31 @@ from .task_agents import build_task_agent, compact
 YES = re.compile(r"\b(evet|e|yes|y|ok|okey|tamam|olur|onay\w*|başla\w*|sil\w*|kaldır\w*|devam|approve\w*|go)\b", re.I)
 NO = re.compile(r"\b(hayır|hayir|no|n|iptal|dur|silme|kaldırma|tutalım|kalsın|istemiyorum)\b", re.I)
 
+QUESTION = re.compile(r"\?|\b(hangi\w*|nedir|neydi|nelerdi?|ne\b|neden|niye|nasıl|kaç\w*|mı|mi|mu|mü|what|which|why|how)\b", re.I)
+ACTION = re.compile(r"\b(yap|çalıştır\w*|başlat\w*|karşılaştır\w*|tekrar\w*|eğit\w*|run|train|start|değiştir\w*|kullan)\b", re.I)
+
+
+def looks_like_question(msg: str) -> bool:
+    """Kullanıcının mesajı iş akışı isteği değil, soru mu? (iş akışı fiili varsa soru sayılmaz)"""
+    return bool(msg) and bool(QUESTION.search(msg)) and not ACTION.search(msg)
+
+
 MAIN_PROMPT = """You are the MAIN AGENT (orchestrator) of a multi-agent data science workflow.
 Goal: star-rating prediction (1-5) for Turkish e-commerce reviews (MüşteriYorumları) with supervised learning,
 comparing Decision Tree (baseline), k-NN (alternative) and Random Forest (advanced).
 
-Your tools: one tool per task agent, plus ask_user, update_config, get_config and workflow_status.
+Your tools: one tool per task agent, plus ask_user, update_config, get_config, workflow_status and previous_results.
 Workflow order: 1 transformation_agent -> 2 filtering_agent -> 3 feature_extraction_agent ->
 4 outlier_detection_agent (detect, then apply the user's decision) -> 5 algorithm_execution_agent -> 6 evaluation_agent.
 
 Rules:
 - The user talks only to you. ALWAYS write to the user (answers AND ask_user questions) in the user's language (usually Turkish).
-- Before starting a new workflow, present a short numbered plan and call ask_user(kind="plan") to get approval.
+- First decide what the user's message is. If it is a QUESTION (about results, algorithms, settings, the method...),
+  answer it directly: use previous_results for results of finished runs, get_config for settings, workflow_status for
+  progress, and your own knowledge only for general explanations. Do NOT start a workflow and do NOT ask for a plan
+  for a question. Only a request to run (or re-run) the workflow starts one.
+- Before starting a new workflow, call ask_user(kind="plan") with a short numbered plan (one step per line) and the
+  approval question.
 - Start exactly ONE task agent per step and wait for its report. Read the report, decide if it is acceptable
   (status OK, sensible numbers). If it FAILED, retry that task (max {max_retries} retries) with a corrected instruction.
 - Give each task agent a clear one-paragraph instruction (what to do, which parameters if the user asked for any).
@@ -45,6 +60,10 @@ Rules:
   again with instruction "apply: remove" or "apply: keep" according to the answer. Never remove data without approval.
 - Disabled agents (by config) are not available as tools: skip them and mention it in the plan.
 - Never invent numbers; quote numbers only from the AUTHORITATIVE TOOL RESULT parts of the reports.
+- Units: accuracy/F1 may be written as % ; times are seconds ("112.6 sn"), memory MB. Never put % on times or memory.
+  "Best" means highest macro-F1; "fastest" must say whether training or prediction time is meant.
+- If ask_user returns NOT_A_YES_NO, the user wrote something else: handle it as a new message (answer the
+  question or follow the request) instead of repeating the same question.
 - Use ask_user ONLY for (a) plan approval, (b) outlier removal approval, (c) a real question that only the user
   can answer. Do not ask the user for permission to continue between normal steps.
 - If a task agent reports FAILED or a tool call is REFUSED, read the message and do what it says (usually start the
@@ -156,9 +175,9 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
             question: The question to the user, in the user's language.
             kind: One of "plan", "outlier_removal", "other".
         """
-        if kind == "plan" and not re.search(r"(^|\n)\s*(1[.)]|-|•)", question):
-            msg = ("REFUSED: a plan question must list the numbered workflow steps (1. ... 2. ...) and then ask for "
-                   "approval, in the user's language.")
+        if kind == "plan" and looks_like_question(getattr(state, "last_user_message", "")):
+            msg = ("REFUSED: the user's last message is a question, not a request to run the workflow. Do not start a "
+                   "workflow: answer it (previous_results for results, get_config for settings) with final_answer.")
             state.emit("refused", "main_agent", msg)
             return msg
         outlier_q = kind == "outlier_removal" or (kind != "plan" and "outlier" in question.lower())
@@ -174,6 +193,9 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
             state.plan_approved = decision == "APPROVED"
         elif kind == "outlier_removal":
             state.outlier_removal_approved = decision == "APPROVED"
+        if decision == "UNCLEAR" and kind in ("plan", "outlier_removal"):
+            return (f"NOT_A_YES_NO: the user did not answer the question; they wrote: {answer!r}. Handle this as a new "
+                    "message (answer it or follow it). Ask again later only if it is still needed.")
         return f"User answered: {answer!r} -> interpreted as {decision}."
 
     @tool
@@ -211,6 +233,29 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
                            "plan_approved": state.plan_approved,
                            "outlier_removal_approved": state.outlier_removal_approved}, ensure_ascii=False)
 
+    @tool
+    def previous_results() -> str:
+        """Returns the test-set results of the current run, or of the most recent finished run if this conversation
+        has not finished one yet: accuracy, macro-F1, training/prediction time, memory and best parameters of each
+        algorithm, the best algorithm and the significance tests. Use it to answer questions about results."""
+        run = state.run_dir if state.run_dir and path(state.run_dir, "results").exists() else None
+        if run is None:
+            rd = resolve(state.cfg["run"]["runs_dir"])
+            done = [p for p in rd.iterdir() if (p / "06_results.json").exists()] if rd.exists() else []
+            if not done:
+                return "No finished run yet. Offer to run the workflow."
+            run = max(done, key=lambda p: (p / "06_results.json").stat().st_mtime)
+        R = json.loads(path(run, "results").read_text(encoding="utf-8"))
+        out = {"run": Path(run).name, "data_fraction": load_run_config(run)["run"]["data_fraction"],
+               "test_records": R["test_records"], "best_by_macro_f1": R["best_by_macro_f1"],
+               "algorithms": {m["display_name"]: {k: m[k] for k in ("role", "accuracy", "macro_f1", "within_one_star",
+                                                                    "train_seconds", "predict_seconds",
+                                                                    "peak_memory_mb", "best_params") if k in m}
+                              for m in R["metrics"].values()},
+               "significance": R["significance"]}
+        state.tool_results.setdefault("main_agent", []).append(out)
+        return json.dumps(out, ensure_ascii=False)
+
     enabled = state.cfg["agents"]["enabled"]
     task_tools = [TaskAgentTool(k, state) for k, _ in TASKS if enabled.get(k, True)]
     for k, _ in TASKS:
@@ -223,7 +268,7 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
         prompt += f"\nDisabled task agents in this configuration: {', '.join(disabled)}."
     all_results = lambda: [r for rs in state.tool_results.values() for r in rs]  # noqa: E731
     return ToolCallingAgent(
-        tools=[*task_tools, ask_user, update_config, get_config, workflow_status],
+        tools=[*task_tools, ask_user, update_config, get_config, workflow_status, previous_results],
         model=LoggedModel("main_agent", state, llm["main_model"], llm),
         instructions=prompt,
         max_steps=state.cfg["agents"]["main_max_steps"],
@@ -245,6 +290,7 @@ class Session:
     def send(self, message: str) -> str:
         s = self.state
         s.emit("user", "user", message)
+        s.last_user_message = message
         t0 = time.perf_counter()
         try:
             answer = str(self.agent.run(message, reset=self.turns == 0))

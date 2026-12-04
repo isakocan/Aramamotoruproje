@@ -1,4 +1,5 @@
 """Ekran 2 – Workflow Runner & Agent Monitor: doğal dille görev, ana ajanın soruları, canlı ajan izleme."""
+import html
 import json
 import threading
 
@@ -103,7 +104,9 @@ def render(events, llm_calls, status, durations, current, question, live):
             if e["kind"] == "user":
                 box.chat_message("user").markdown(e["content"])
             elif e["kind"] == "question":
-                box.chat_message("assistant", avatar="🤖").markdown("**Soru:** " + e["content"])
+                box.chat_message("assistant", avatar="🤖").markdown(
+                    '<div style="white-space:pre-wrap"><b>Soru:</b> ' + html.escape(e["content"]) + "</div>",
+                    unsafe_allow_html=True)
             elif e["kind"] == "answer":
                 box.chat_message("user").markdown(e["content"])
             elif e["kind"] == "final":
