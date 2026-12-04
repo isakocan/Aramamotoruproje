@@ -46,3 +46,9 @@ def test_number_check_percent_needs_sign():
     known = {0.3912, 0.381, 10000.0, 3912.0}
     assert unsupported_numbers("39.120 eğitim", known) == ["39.120"]
     assert unsupported_numbers("%39.12 ve 39.12% ve 3.912 kayıt, 10.000 test, 0.381", known) == []
+
+
+def test_number_check_gb_conversion():
+    from src.agents.checks import unsupported_numbers
+    assert unsupported_numbers("bellek 2.5 GB", {2507.0}) == []
+    assert unsupported_numbers("değer 2.5", {2507.0}) == ["2.5"]

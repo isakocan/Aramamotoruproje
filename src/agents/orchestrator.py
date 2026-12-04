@@ -18,7 +18,7 @@ from smolagents.monitoring import LogLevel
 
 from ..config import get_by_path, set_by_path
 from ..workspace import load_report, path
-from .checks import make_number_check
+from .checks import make_number_check, reported_numbers, unsupported_numbers
 from .llm import LoggedModel
 from .state import TASK_TITLES, TASKS, WorkflowState
 from .task_agents import build_task_agent, compact
@@ -244,5 +244,13 @@ class Session:
             answer = f"Hata: {e!r}"
             s.emit("error", "main_agent", traceback.format_exc()[-1500:])
         self.turns += 1
+        if answer.lstrip().startswith("Calling tools"):      # max_steps sonrası smolagents'ın ham geri dönüşü
+            done = [TASK_TITLES[k] for k, v in s.status.items() if v == "done"]
+            answer = ("Adım sınırına ulaştım ve düzgün bir özet yazamadım. Tamamlanan görevler: " + ", ".join(done) +
+                      ". Sonuçların doğru değerleri Results & Analysis ekranında.")
+        bad =unsupported_numbers(answer, reported_numbers([r for rs in s.tool_results.values() for r in rs]))
+        if bad and not answer.startswith("Hata"):
+            answer += ("\n\n⚠️ Doğrulanamayan sayı(lar): " + ", ".join(bad[:8]) +
+                       " — hiçbir tool sonucunda yok; doğru değerler için Results & Analysis ekranına bakın.")
         s.emit("final", "main_agent", answer, seconds=round(time.perf_counter() - t0, 2))
         return answer

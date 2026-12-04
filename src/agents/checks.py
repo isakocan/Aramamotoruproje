@@ -31,7 +31,7 @@ def reported_numbers(results: list[dict]) -> set[float]:
     return out
 
 
-def _supported(token: str, known: set[float], percent: bool = False) -> bool:
+def _supported(token: str, known: set[float], percent: bool = False, gb: bool = False) -> bool:
     cands = []
     if "," in token:                       # Türkçe ondalık: 0,55
         cands.append(token.replace(",", "."))
@@ -45,7 +45,8 @@ def _supported(token: str, known: set[float], percent: bool = False) -> bool:
         d = len(c.split(".")[1]) if "." in c else 0
         tol = 0.5 * 10 ** (-d) + 1e-9
         for v in known:
-            if abs(x - v) <= tol or (percent and abs(x - 100 * v) <= tol):
+            if abs(x - v) <= tol or (percent and abs(x - 100 * v) <= tol) or \
+                    (gb and (abs(x - v / 1000) <= tol or abs(x - v / 1024) <= tol)):
                 return True
     return False
 
@@ -55,19 +56,25 @@ def unsupported_numbers(text: str, known: set[float]) -> list[str]:
     bad = []
     for m in NUM_RE.finditer(text):
         around = text[max(0, m.start() - 1):m.end() + 2]
-        if not _supported(m.group(1), known, percent="%" in around):
+        gb = text[m.end():m.end() + 4].strip().upper().startswith("GB")
+        if not _supported(m.group(1), known, percent="%" in around, gb=gb):
             bad.append(m.group(1))
     return bad
 
 
-def make_number_check(get_results, who: str):
+def make_number_check(get_results, who: str, max_rejections: int = 3):
+    """Final cevaptaki sayılar tool sonuçlarında yoksa cevabı reddeder. Model aynı hatayı tekrarlarsa
+    `max_rejections` denemeden sonra kabul eder; doğrulanamayan sayılar arayüzde ayrıca işaretlenir."""
+    rejections = {"n": 0}
+
     def numbers_come_from_tools(final_answer, memory, agent=None) -> bool:
-        results = get_results()
-        bad = unsupported_numbers(final_answer, reported_numbers(results))
-        if bad:
+        bad = unsupported_numbers(final_answer, reported_numbers(get_results()))
+        if bad and rejections["n"] < max_rejections:
+            rejections["n"] += 1
             raise ValueError(
-                f"{who}: these numbers do not appear in any tool result: {bad[:8]}. Every number must come from the "
-                "tool results / reports. Remove or correct them and answer again.")
+                f"{who}: these numbers do not appear in any tool result: {bad[:8]}. Every number must be copied from "
+                "the tool results / reports. Do NOT resend the same answer: rewrite it and delete every sentence that "
+                "contains these numbers (do not call other tools for this).")
         return True
     return numbers_come_from_tools
 

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" font-family="Helvetica, Arial, sans-serif" font-size="12">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1e8f4e"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="470" fill="#fff"/>
+
+  <!-- user + GUI -->
+  <rect x="20" y="20" width="150" height="70" rx="10" fill="#fff4ea" stroke="#f27a1a"/>
+  <text x="95" y="47" text-anchor="middle" font-weight="bold">User</text>
+  <text x="95" y="66" text-anchor="middle" fill="#555">Streamlit GUI / CLI</text>
+
+  <!-- main agent -->
+  <rect x="300" y="20" width="300" height="70" rx="10" fill="#eef4fd" stroke="#257de0" stroke-width="1.5"/>
+  <text x="450" y="45" text-anchor="middle" font-weight="bold">Main agent (ToolCallingAgent)</text>
+  <text x="450" y="63" text-anchor="middle" fill="#555">tools: 6 task-agent tools, ask_user,</text>
+  <text x="450" y="78" text-anchor="middle" fill="#555">update_config, get_config, workflow_status</text>
+
+  <!-- LLM -->
+  <rect x="720" y="20" width="160" height="70" rx="10" fill="#f3f0fd" stroke="#6a4ce2"/>
+  <text x="800" y="45" text-anchor="middle" font-weight="bold">LLM</text>
+  <text x="800" y="63" text-anchor="middle" fill="#555">Nemotron 3.5 Lightning</text>
+  <text x="800" y="78" text-anchor="middle" fill="#555">NVIDIA Build API</text>
+
+  <line x1="170" y1="47" x2="298" y2="47" stroke="#444" marker-end="url(#a)"/>
+  <line x1="298" y1="65" x2="172" y2="65" stroke="#444" marker-end="url(#a)"/>
+  <text x="234" y="41" text-anchor="middle" font-size="10.5">① task, ③ answers</text>
+  <text x="234" y="80" text-anchor="middle" font-size="10.5">② plan / outlier question,</text>
+  <text x="234" y="93" text-anchor="middle" font-size="10.5">⑱ final summary</text>
+  <line x1="600" y1="47" x2="718" y2="47" stroke="#6a4ce2" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <line x1="718" y1="65" x2="602" y2="65" stroke="#6a4ce2" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="660" y="41" text-anchor="middle" font-size="10.5">role, rules, tools, history</text>
+  <text x="660" y="80" text-anchor="middle" font-size="10.5">next action</text>
+
+  <!-- task agents -->
+  <g font-size="11.5">
+    <rect x="20"  y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <rect x="166" y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <rect x="312" y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <rect x="458" y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <rect x="604" y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <rect x="750" y="190" width="135" height="64" rx="9" fill="#fff" stroke="#888"/>
+    <text x="87"  y="212" text-anchor="middle" font-weight="bold">1 Transformation</text>
+    <text x="233" y="212" text-anchor="middle" font-weight="bold">2 Filtering</text>
+    <text x="379" y="212" text-anchor="middle" font-weight="bold">3 Feature Extr.</text>
+    <text x="525" y="212" text-anchor="middle" font-weight="bold">4 Outlier Det.</text>
+    <text x="671" y="212" text-anchor="middle" font-weight="bold">5 Algorithm Exec.</text>
+    <text x="817" y="212" text-anchor="middle" font-weight="bold">6 Evaluation</text>
+    <text x="87"  y="230" text-anchor="middle" fill="#555">inspect_raw</text>
+    <text x="87"  y="244" text-anchor="middle" fill="#555">transform_data</text>
+    <text x="233" y="237" text-anchor="middle" fill="#555">filter_data</text>
+    <text x="379" y="237" text-anchor="middle" fill="#555">extract_features</text>
+    <text x="525" y="230" text-anchor="middle" fill="#555">detect_outliers</text>
+    <text x="525" y="244" text-anchor="middle" fill="#555">apply_outlier_decision</text>
+    <text x="671" y="237" text-anchor="middle" fill="#555">run_algorithms</text>
+    <text x="817" y="237" text-anchor="middle" fill="#555">evaluate_models</text>
+  </g>
+
+  <!-- start / report arrows -->
+  <g stroke="#444" fill="none">
+    <path d="M330,90 L80,188" marker-end="url(#a)"/>
+    <path d="M370,90 L226,188" marker-end="url(#a)"/>
+    <path d="M410,90 L372,188" marker-end="url(#a)"/>
+    <path d="M490,90 L518,188" marker-end="url(#a)"/>
+    <path d="M530,90 L664,188" marker-end="url(#a)"/>
+    <path d="M570,90 L810,188" marker-end="url(#a)"/>
+  </g>
+  <g stroke="#1e8f4e" fill="none" stroke-dasharray="5 3">
+    <path d="M100,188 L345,92" marker-end="url(#g)"/>
+    <path d="M246,188 L385,92" marker-end="url(#g)"/>
+    <path d="M392,188 L425,92" marker-end="url(#g)"/>
+    <path d="M538,188 L505,92" marker-end="url(#g)"/>
+    <path d="M684,188 L545,92" marker-end="url(#g)"/>
+    <path d="M830,188 L585,92" marker-end="url(#g)"/>
+  </g>
+  <g font-size="10.5" fill="#1d1d1f">
+    <text x="150" y="130">④ start</text><text x="185" y="152" fill="#1e8f4e">⑤ report</text>
+    <text x="273" y="140">⑥/⑦</text>
+    <text x="370" y="150">⑧/⑨</text>
+    <text x="520" y="150">⑩–⑬</text>
+    <text x="600" y="130">⑭/⑮</text>
+    <text x="700" y="124">⑯/⑰</text>
+  </g>
+  <!-- each task agent has its own LLM loop -->
+  <text x="450" y="275" text-anchor="middle" font-size="10.5" fill="#6a4ce2">each task agent is its own ToolCallingAgent and consults the LLM to choose tool + parameters and to write its report</text>
+
+  <!-- workspace -->
+  <rect x="20" y="300" width="865" height="72" rx="10" fill="#f6f5f1" stroke="#ccc"/>
+  <text x="40" y="322" font-weight="bold">Shared workspace  runs/&lt;timestamp&gt;/</text>
+  <text x="40" y="341" fill="#444" font-size="11">01_transformed → 02_train/test → 03_X_train/X_test (+vectorizer) → 04_outliers, 04_X_train_final → 05_models/, 05_training.json → 06_results.json, 06_predictions</text>
+  <text x="40" y="359" fill="#444" font-size="11">reports/*.json (tool outputs)  ·  workflow_log.jsonl (start messages, reports, questions)  ·  llm_calls.jsonl (agent, messages, answer, tokens, duration)</text>
+  <g stroke="#999" stroke-dasharray="2 3">
+    <line x1="87" y1="256" x2="87" y2="298"/><line x1="233" y1="256" x2="233" y2="298"/><line x1="379" y1="256" x2="379" y2="298"/>
+    <line x1="525" y1="256" x2="525" y2="298"/><line x1="671" y1="256" x2="671" y2="298"/><line x1="817" y1="256" x2="817" y2="298"/>
+  </g>
+
+  <!-- legend / order -->
+  <g font-size="10.5" fill="#333">
+    <line x1="20" y1="398" x2="50" y2="398" stroke="#444" marker-end="url(#a)"/><text x="56" y="402">start message (instruction)</text>
+    <line x1="220" y1="398" x2="250" y2="398" stroke="#1e8f4e" stroke-dasharray="5 3" marker-end="url(#g)"/><text x="256" y="402">report (LLM summary + authoritative tool result)</text>
+    <line x1="530" y1="398" x2="560" y2="398" stroke="#6a4ce2" stroke-dasharray="4 3" marker-end="url(#a)"/><text x="566" y="402">LLM call (logged)</text>
+    <text x="20" y="425">Order: ① task → ② plan question → ③ "yes" → ④–⑨ agents 1–3 one at a time → ⑩ detect outliers → ⑪ report → ⑫ ask user (remove?) →</text>
+    <text x="20" y="442">⑬ apply decision → ⑭–⑰ agents 5–6 → ⑱ final summary. A task agent never starts another agent; the main agent starts the next</text>
+    <text x="20" y="459">one only after reading the previous report (rule enforced in code: plan approval, prerequisites, one report per step, max 2 retries).</text>
+  </g>
+</svg>
