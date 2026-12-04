@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>BLM3120 Term Project Report – TP_22011056_22011031</title>
+<style>
+@page { size: A4; margin: 15mm 15mm 15mm 15mm; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1d1d1f; }
+h1 { font-size: 16pt; margin: 0 0 2px; }
+h2 { font-size: 11.5pt; margin: 13px 0 4px; border-bottom: 1.5px solid #f27a1a; padding-bottom: 1px; }
+h3 { font-size: 10pt; margin: 9px 0 3px; }
+p { margin: 3px 0 5px; text-align: justify; }
+.sub { color: #555; margin-bottom: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 4px 0 8px; page-break-inside: avoid; }
+th, td { border: 1px solid #ddd; padding: 2px 4px; text-align: left; vertical-align: top; }
+th { background: #f4f2ec; }
+figure { margin: 6px 0 10px; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-size: 8.2pt; color: #555; margin-top: 2px; }
+pre { white-space: pre-wrap; word-break: break-word; font-size: 7.2pt; line-height: 1.3; background: #f7f6f2;
+      border: 1px solid #e6e4de; border-radius: 4px; padding: 5px 7px; margin: 4px 0 8px; }
+.dialog p { margin: 1px 0; font-size: 8.3pt; text-align: left; }
+.dialog .s { color: #555; padding-left: 14px; font-size: 7.8pt; }
+.dialog .m { background: #eef4fd; padding: 2px 5px; border-radius: 3px; }
+.dialog .u { background: #fff4ea; padding: 2px 5px; border-radius: 3px; }
+.two { display: flex; gap: 10px; } .two > * { flex: 1; }
+ul { margin: 2px 0 6px 0; padding-left: 18px; } li { margin: 1px 0; }
+code { font-size: 8.5pt; background: #f4f2ec; padding: 0 2px; }
+.pb { page-break-before: always; }
+</style></head><body>
+
+<h1>Star-Rating Prediction for Turkish E-Commerce Reviews with a Multi-Agent Data Science Workflow</h1>
+<div class="sub">BLM3120 Web Mining – Term Project Report · İsa Koçan (22011056), Bilal Efe Uysal (22011031) · December 2026 ·
+Source: <code>github.com/isakocan/Aramamotoruproje</code></div>
+
+<h2>1. Motivation, goals and environment</h2>
+<p>Customer reviews are the most common user-generated content on e-commerce sites. A review's text and its 1–5 star
+rating are often inconsistent, star ratings are missing on many channels (social media, support e-mails), and
+Turkish is a morphologically rich, low-resource language for which few ready models exist. Predicting the star rating
+from the text is therefore a useful <b>web content mining</b> task: it can flag inconsistent reviews, summarise opinion and
+rank products. Our goal was to build this as a <b>multi-agent workflow</b>: a main agent talks with the user in natural
+language and starts six task agents one by one (transformation, filtering, feature extraction, outlier detection,
+algorithm execution, evaluation); each task agent decides with an LLM which <i>tool</i> to run, and all computations are
+done by the tools. We chose the <b>supervised learning</b> family and compare <b>Decision Tree</b> (baseline),
+<b>k-Nearest Neighbours</b> (alternative, instance-based) and <b>Random Forest</b> (advanced ensemble) under identical conditions.</p>
+<p><b>Environment.</b> Python 3.14 · agentic library <b>smolagents 1.26.0</b> (Hugging Face), all agents are
+<code>ToolCallingAgent</code>s · LLM <b>NVIDIA Nemotron 3.5 Lightning 30B-A3B</b> (<code>nvidia/nemotron-3.5-lightning-30b-a3b</code>)
+via the OpenAI-compatible NVIDIA Build API, temperature 0.2, thinking disabled · scikit-learn 1.9.1, pandas 3.1.1, SciPy 1.18 ·
+GUI Streamlit 1.68 + Plotly · macOS 27 on Apple M4 (10 cores, 16 GB RAM). All parameters are in one file
+(<code>config.yaml</code>); every run writes to its own folder <code>runs/&lt;timestamp&gt;/</code>.</p>
+
+<h2>2. Dataset</h2>
+<p><b>MüşteriYorumları</b> (Turkish NLP Suite, CC BY-SA 4.0) –
+<code>https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari</code>. 103,920 product reviews collected from
+Hepsiburada and Trendyol, JSON Lines, three fields (text, label 0–4 → 1–5 stars, our added source split). The data is
+imbalanced (1★ 12,873 · 2★ 11,472 · 3★ 18,054 · 4★ 31,207 · 5★ 30,314); the median review has 10 words (62 characters).
+Our exploration found several quality problems which became the tasks of the agents: 1,351 duplicated rows, 250 texts
+appearing with different stars, 100 texts both in the original train and test split, 4,054 reviews of ≤2 words,
+Python's <code>lower()</code> turning "İ" into "i̇" (6,046 texts), 3.7% of reviews written without Turkish characters
+("cok guzel"), and a <b>source artifact</b>: leading and trailing lowercase "n" letters were stripped from the texts
+("güzel ürü" instead of "güzel ürün"; only 2 of 103,920 reviews end with "n", none start with it). We merge the three
+original splits, clean them, and draw a <b>balanced sample of 10,000 reviews per star</b> (50,000) which is split 80/20 stratified
+(40,000 train / 10,000 test). Parameter selection uses stratified 5-fold cross-validation inside the training part only.</p>
+
+<h2>3. System design</h2>
+<figure><img src="design.svg" style="width:100%"><figcaption>Figure 1. Main agent, task agents, LLM and shared
+workspace; the numbers give the order of the messages in one workflow.</figcaption></figure>
+<p>The <b>main agent</b> is a smolagents <code>ToolCallingAgent</code> whose tools are the six task agents (each wrapped as
+a <code>Tool</code> with one argument, <code>instruction</code>), plus <code>ask_user</code>, <code>update_config</code>,
+<code>get_config</code> and <code>workflow_status</code>. A task agent is started by calling its tool; the call blocks until the
+task agent's final answer (its <b>report</b>) returns, so exactly one task agent runs at a time. The tool wrapper enforces
+the rules of Section 2.2 in code, independent of the LLM: the plan must be approved first, a task cannot start before its
+prerequisites are done, the next task cannot start before the previous report has been read, the outlier step must be
+finished before training, and a failed task is retried at most twice; violations are returned to the LLM as
+<code>REFUSED: …</code> messages. Each report returned to the main agent has two parts: the task agent's LLM-written
+summary and the <b>authoritative tool result</b> (compact JSON from the tool), so the main agent can check the numbers.
+All start messages, reports, questions and refusals are written to <code>workflow_log.jsonl</code>; every LLM call (agent,
+messages sent, tools offered, answer, tokens, duration) is written to <code>llm_calls.jsonl</code>. The data never goes to
+the LLM: agents only see paths, counts, small samples and summary statistics. Data is passed between agents through
+numbered files in the run folder (Parquet tables, sparse <code>.npz</code> matrices, JSON reports).</p>
+
+<h2>4. Task agents</h2>
+<table>
+<thead><tr><th>Agent / tools</th><th>Task and method</th><th>Input → output</th><th>Report (key numbers)</th></tr></thead>
+<tbody>
+<tr><td><b>1 Data Transformation</b><br><code>inspect_raw</code>, <code>transform_data</code></td>
+<td>Downloads/loads the three JSONL files into one table, fixes types, Turkish-aware lowercasing (İ→i, I→ı), Unicode NFC,
+collapses 3+ repeated letters, adds length features.</td><td>raw JSONL → <code>01_transformed.parquet</code></td>
+<td>records/features before–after (103,920×3 → 103,920×8), missing values, texts changed by normalisation, the 'n' artifact.</td></tr>
+<tr><td><b>2 Data Filtering</b><br><code>filter_data</code></td>
+<td>Removes invalid records, texts that occur with different stars (all copies), exact duplicates (one kept) and reviews shorter
+than <code>min_words</code>; balanced sample per star; stratified hold-out split.</td>
+<td>01 → <code>02_train / 02_test.parquet</code></td><td>removed per rule (620 conflicting, 477 duplicates, 454 short),
+per-class sample, 40,000 / 10,000.</td></tr>
+<tr><td><b>3 Feature Extraction</b><br><code>extract_features</code></td>
+<td>Word TF-IDF (1–2-grams, 30k) + character TF-IDF (3–5-grams within words, 30k; robust to typos, suffixes and the missing 'n'),
+χ² selection of 5,000 n-grams, + 5 handcrafted features (word count, "!" count, upper-case ratio, emojis, negations), all fitted on the training part only.</td>
+<td>02 → <code>03_X_train/X_test.npz</code>, vectorizer</td><td>number and type of features (5,005), matrix shapes, density, top discriminative n-grams.</td></tr>
+<tr><td><b>4 Outlier Detection</b><br><code>detect_outliers</code>, <code>apply_outlier_decision</code></td>
+<td>(a) length outliers: word count above Q3 + 3·IQR; (b) label-contradiction noise: 5-fold out-of-fold Complement NB predicts a
+star ≥3 away from the given one with probability ≥0.6. Detection never deletes; removal only after the user's approval.</td>
+<td>03 → <code>04_outliers.parquet</code>, <code>04_X_train_final.npz</code></td><td>methods, length / contradiction / total flagged
+(880 / 230 / 1,106), per-star counts, examples, decision, train size after (38,894).</td></tr>
+<tr><td><b>5 Algorithm Execution</b><br><code>run_algorithms</code></td>
+<td>Grid search with stratified 5-fold CV (macro-F1) for each enabled algorithm, refit on the whole training set; measures
+time and peak memory (<code>tracemalloc</code>).</td><td>04 → <code>05_models/*.joblib</code>, <code>05_training.json</code></td>
+<td>best parameters, CV macro-F1 mean ± sd, search / fit / predict time, peak memory.</td></tr>
+<tr><td><b>6 Evaluation</b><br><code>evaluate_models</code></td>
+<td>Scores every model on the hold-out test set; corrected resampled t-test (Nadeau &amp; Bengio) on the paired CV fold scores;
+example predictions.</td><td>05 → <code>06_results.json</code>, <code>06_predictions.parquet</code></td>
+<td>accuracy, macro P/R/F1, ±1-star accuracy, MAE, per-class F1, confusion matrices, p-values, best model.</td></tr>
+</tbody></table>
+<p>Tool parameters are optional: if the task agent's LLM passes one (e.g. <code>min_words=3</code>), it overrides the config
+value; otherwise the config is used. The workflow can be changed from the chat (the main agent calls <code>update_config</code>
+and re-runs only the needed agents), from the GUI sidebar (data fraction, main-agent model, agents on/off) or in
+<code>config.yaml</code>. A disabled agent is removed from the main agent's tool list and mentioned in its plan.</p>
+
+<h2>5. Prompts and LLM communication</h2>
+<p>Each agent sends the LLM its role and rules (system prompt below), the JSON schema of the tools it may use (for the main
+agent: the six task agents), its task, and the memory of previous steps with their results; the LLM answers with one tool
+call or <code>final_answer</code> (the report). Prompts are in English (the LLM follows English rules more reliably); the main
+agent answers in the user's language. Main-agent prompt:</p>
+{{PROMPTS}}
+<p><b>Safeguards in code.</b> (1) <i>Number check</i>: a <code>final_answer_check</code> rejects a report if it contains a
+decimal number that does not occur in any tool result (Turkish decimal comma, thousands separators, percentages next to
+"%" and MB→GB are recognised); after 3 rejections the answer is accepted but the unverifiable numbers are marked in the
+GUI. (2) <i>Tool-used check</i>: a task agent cannot finish before a successful tool call. (3) <i>Argument sanitiser</i>:
+the model sometimes sends <code>{"arguments": "{…}"}</code> or invented keys like <code>parameter_1</code>; these are unwrapped
+or dropped before the call and counted in the log. (4) A repeated identical tool call returns the cached result.</p>
+<p><b>Example of the messages exchanged with the LLM</b> (Filtering agent, run <code>{{AGENT_RUN}}</code>; long texts shortened):</p>
+{{LLM_EXAMPLE}}
+
+<h2>6. Interaction example (user ↔ application)</h2>
+<p>Full-data run with a follow-up request (<code>{{AGENT_RUN}}</code>; agent reports and long texts shortened):</p>
+<div class="dialog">{{DIALOGUE}}</div>
+
+<h2>7. Algorithms</h2>
+<p>All three receive the same 5,005-dimensional sparse vectors, the same training rows and the same CV folds; <i>n</i> =
+training records, <i>d</i> = features, <i>T</i> = trees.</p>
+<ul>
+<li><b>Decision Tree (baseline, CART).</b> Recursively splits on the single feature/threshold that most reduces Gini impurity.
+Assumes the classes can be separated by axis-parallel rules (presence/weight of an n-gram); no distributional assumption,
+interpretable, but high variance and weak on sparse text. Training ≈ O(d·n log n), prediction O(depth). Parameters:
+<code>max_depth</code> ∈ {20, 40, None} (main parameter), <code>min_samples_leaf</code> = 2.</li>
+<li><b>k-NN (alternative, lazy).</b> Stores the training set; predicts the distance-weighted majority star of the <i>k</i>
+nearest reviews by cosine distance on TF-IDF. Assumes that reviews with similar wording have similar ratings.
+Training O(1) (store), prediction O(n·d) per query (brute force on sparse vectors), memory O(n·d) plus an n×batch distance
+matrix. Parameters: <code>n_neighbors</code> = k ∈ {5, 15, 31} (main parameter), cosine metric, distance weights.</li>
+<li><b>Random Forest (advanced, bagging).</b> <i>T</i> fully grown trees, each on a bootstrap sample and considering √d random
+features at every split; prediction is the average vote. Averaging decorrelated trees reduces the variance of a single tree.
+Training ≈ O(T·√d·n log n) (parallel on all cores), prediction O(T·depth). Parameters: <code>n_estimators</code> = T ∈ {100, 300}
+(main parameter), <code>max_features</code> = √d.</li>
+</ul>
+<p><b>Measures.</b> Accuracy, macro precision / recall / F1 on the balanced test set (macro-F1 is the primary measure and the CV
+scoring), ±1-star accuracy and mean absolute error in stars (because neighbouring stars are ordered), confusion matrices.
+Significance: paired corrected resampled t-test on the 5 CV fold scores (it corrects the variance for overlapping training
+folds, so it is less over-confident than a plain paired t-test), α = 0.05.</p>
+
+<h2>8. Use case with the GUI</h2>
+<p><b>Screen 1 – Dataset Manager</b> shows record counts, star and length distributions, emoji/exclamation rates, the most
+frequent words per star, the data-quality findings and a filter/search view over the reviews. <b>Screen 2 – Workflow Runner
+&amp; Agent Monitor</b>: the user types the task, answers the plan and outlier questions in the chat; six agent cards show
+the state of every task live (waiting, running, done, failed, disabled), a progress bar, the user↔main-agent chat, the
+main↔task-agent message timeline (start messages, tool calls, reports with the tool JSON, refusals, config changes) and a
+table/chart of all LLM calls with an inspector for the exact messages. Past runs can be replayed. <b>Screen 3 – Results &amp;
+Analysis</b>: side-by-side cards and table, grouped bar chart, per-star F1, confusion matrices, time and memory, CV fold
+scores and t-tests, example predictions with search, agent reports, the experiment figures and export (JSON, CSV, PNG zip).</p>
+<figure><img src="img/gui_dataset.png" style="width:92%"><figcaption>Figure 2. Screen 1 – Dataset Manager.</figcaption></figure>
+<figure><img src="img/gui_workflow.png" style="width:92%"><figcaption>Figure 3. Screen 2 – Workflow Runner &amp; Agent Monitor
+after a full workflow (agent cards, chat, message timeline, LLM calls).</figcaption></figure>
+<figure><img src="img/gui_results.png" style="width:92%"><figcaption>Figure 4. Screen 3 – Results &amp; Analysis.</figcaption></figure>
+<div class="two">
+<figure><img src="img/gui_results_confusion.png"><figcaption>Figure 5. Confusion matrices tab.</figcaption></figure>
+<figure><img src="img/gui_results_examples.png"><figcaption>Figure 6. Example predictions tab.</figcaption></figure>
+</div>
+
+<h2>9. Performance evaluation</h2>
+<h3>9.1 Quality on the test set (100% data, outliers removed)</h3>
+{{T_MAIN}}
+<figure><img src="../experiments/fig_metrics.png" style="width:70%"><figcaption>Figure 7. Test-set quality measures.</figcaption></figure>
+<div class="two">
+<figure><img src="../experiments/fig_confusion.png"><figcaption>Figure 8. Row-normalised confusion matrices.</figcaption></figure>
+<figure><img src="../experiments/fig_per_class_f1.png"><figcaption>Figure 9. F1 per star.</figcaption></figure>
+</div>
+<h3>9.2 Statistical significance</h3>
+{{T_SIG}}
+<h3>9.3 Execution time for different data sizes and memory</h3>
+<p>Each size is a fresh run of the whole pipeline on 10%, 50% and 100% of the balanced 50k sample (same seed).</p>
+{{T_SCALING}}
+<figure><img src="../experiments/fig_scaling.png" style="width:100%"><figcaption>Figure 10. Search time, prediction time, peak memory and
+quality against training-set size.</figcaption></figure>
+<p>Tool time per pipeline step (seconds):</p>
+{{T_STEPS}}
+<p>Wall-clock time of each <b>task agent</b> in real agent runs (LLM reasoning + tool), seconds:</p>
+{{T_AGENTS}}
+<figure><img src="../experiments/fig_agent_times.png" style="width:85%"><figcaption>Figure 11. Task agent execution time by data size (symlog scale).</figcaption></figure>
+<h3>9.4 Effect of the main parameter</h3>
+{{T_PARAMS}}
+<figure><img src="../experiments/fig_param_effect.png" style="width:100%"><figcaption>Figure 12. Test macro-F1 (top) and fit time (bottom)
+against max_depth, k and the number of trees.</figcaption></figure>
+<h3>9.5 Effect of the outlier detection step</h3>
+{{T_OUTLIER}}
+<figure><img src="../experiments/fig_outlier_effect.png" style="width:60%"><figcaption>Figure 13. Macro-F1 with and without outlier removal.</figcaption></figure>
+<h3>9.6 LLM calls and time per agent</h3>
+<p>Full-data agent run including the follow-up request (run <code>{{AGENT_RUN}}</code>):</p>
+{{T_LLM}}
+{{T_LLM_META}}
+<figure><img src="../experiments/fig_llm_calls.png" style="width:100%"><figcaption>Figure 14. LLM calls, LLM time and output tokens per agent.</figcaption></figure>
+
+<h2>10. Discussion</h2>
+{{DISCUSSION}}
+
+<h2>11. Technical challenges and solutions</h2>
+<ul>
+<li><b>Source artifact and Turkish text.</b> The missing leading/trailing 'n' breaks word features ("ürü"); character 3–5-grams
+inside word boundaries still match the rest of the word. Python's <code>lower()</code> maps "İ" to "i̇" (two code points), so we
+lowercase with Turkish rules before Unicode normalisation.</li>
+<li><b>Malformed tool calls.</b> The model sometimes wrapped the arguments in a JSON string or invented parameters
+(<code>parameter_1</code>) for tools without parameters; a sanitiser in the model wrapper fixes these before smolagents executes them.</li>
+<li><b>Hallucinated work and numbers.</b> In early runs a task agent "described" results without calling a tool, and the main
+agent reported an accuracy that no tool had produced. The tool-used check, the number check and the authoritative tool result
+in every report removed this; the number check had to learn Turkish number formats, and a limit on rejections was added after the
+model resent the same answer many times.</li>
+<li><b>Workflow rules.</b> The LLM sometimes skipped steps, asked the user for permission between ordinary steps, or asked the
+outlier question before detection had run. These rules are now enforced in the tool wrappers and return explicit
+<code>REFUSED</code> messages that tell the model what to do next.</li>
+<li><b>Live GUI.</b> The agents run in a background thread; the Streamlit page re-renders only a fragment every second from the
+shared state, and user answers travel to the waiting <code>ask_user</code> call through a queue.</li>
+<li><b>k-NN cost.</b> Brute-force cosine search over 38,894 × 5,005 sparse vectors needs ~2.5 GB peak memory; feature selection
+(χ², 60k → 5k) keeps it feasible on a 16 GB laptop.</li>
+</ul>
+
+<h2>12. Conclusions and future work</h2>
+{{CONCLUSION}}
+
+</body></html>

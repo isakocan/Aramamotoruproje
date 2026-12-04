@@ -90,6 +90,9 @@ class TaskAgentTool(Tool):
             return ("REFUSED: another task agent has just reported. Read its report first; start one task agent per step.")
         for p in PREREQ[self.key]:
             if load_report(s.run_dir, p) is None:
+                if not s.cfg["agents"]["enabled"].get(TASKS[p - 1][0], True):
+                    return (f"REFUSED: {self.name} needs the output of step {p} ({TASKS[p - 1][1]}), but that agent is "
+                            "disabled in the configuration. Do not retry; tell the user which agent must be enabled.")
                 return (f"REFUSED: prerequisite step {p} ({TASKS[p - 1][1]}) has not been completed successfully. "
                         f"Start {TASKS[p - 1][0]}_agent first (retry it if it failed).")
         if self.key == "algorithm_execution" and s.cfg["agents"]["enabled"].get("outlier_detection", True) \

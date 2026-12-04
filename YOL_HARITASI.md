@@ -26,34 +26,34 @@ Başlangıç: 23 Kasım 2026
 ### Faz 1 – Öneri + veri keşfi (26–29 Kasım)
 - [x] Veri setini indir, kayıt sayısı / format / dağılımları çıkar → `docs/veri_kesfi.md`
 - [x] 1 sayfalık öneriyi yaz → `oneri/proposal.pdf`
-- [ ] Çıktı al → **30 Kasım teslim**
+- [x] Çıktı al → **30 Kasım teslim**
 
 ### Faz 2 – Tool'lar, LLM olmadan (30 Kasım – 3 Aralık)
-- [ ] Proje iskeleti, `config` dosyası (tüm parametreler tek yerde)
-- [ ] 6 görevin Python fonksiyonları (transform, filter, features, outlier, run, evaluate)
-- [ ] Shared workspace: her adım dosyaya yazar, bir sonraki dosyadan okur
-- [ ] Testler + uçtan uca düz Python pipeline çalışıyor
+- [x] Proje iskeleti, `config` dosyası (tüm parametreler tek yerde)
+- [x] 6 görevin Python fonksiyonları (transform, filter, features, outlier, run, evaluate)
+- [x] Shared workspace: her adım dosyaya yazar, bir sonraki dosyadan okur
+- [x] Testler + uçtan uca düz Python pipeline çalışıyor
 
 ### Faz 3 – Ajan katmanı (3–6 Aralık)
-- [ ] 6 görev ajanı (her biri sadece kendi tool'ları)
-- [ ] Ana ajan: plan → onay → sırayla ajan başlat → raporu kontrol et → tekrar/devam
-- [ ] Kalıcı değişiklik öncesi kullanıcı onayı (outlier silme)
-- [ ] Her LLM çağrısının loglanması (ajan, mesaj, cevap, süre)
-- [ ] Takip istekleri: parametre değiştir, son N ajanı tekrar çalıştır
+- [x] 6 görev ajanı (her biri sadece kendi tool'ları)
+- [x] Ana ajan: plan → onay → sırayla ajan başlat → raporu kontrol et → tekrar/devam
+- [x] Kalıcı değişiklik öncesi kullanıcı onayı (outlier silme)
+- [x] Her LLM çağrısının loglanması (ajan, mesaj, cevap, süre)
+- [x] Takip istekleri: parametre değiştir, son N ajanı tekrar çalıştır
 
 ### Faz 4 – GUI (6–9 Aralık)
-- [ ] Ekran 1: Dataset Manager
-- [ ] Ekran 2: Workflow Runner & Agent Monitor (sohbet, canlı durum, mesajlar)
-- [ ] Ekran 3: Results & Analysis (tablolar, grafikler, örnek çıktılar, export)
+- [x] Ekran 1: Dataset Manager
+- [x] Ekran 2: Workflow Runner & Agent Monitor (sohbet, canlı durum, mesajlar)
+- [x] Ekran 3: Results & Analysis (tablolar, grafikler, örnek çıktılar, export)
 
 ### Faz 5 – Performans deneyleri (9–11 Aralık)
-- [ ] %10 / %50 / %100 veri boyutunda süreler (ajan + algoritma)
-- [ ] Ana parametrenin etkisi
-- [ ] Outlier adımı açık / kapalı karşılaştırması
-- [ ] Bellek kullanımı, ölçeklenebilirlik
-- [ ] LLM çağrı sayısı / süresi (ajan bazında)
-- [ ] İstatistiksel anlamlılık testi
-- [ ] Grafikler (bar, runtime eğrisi, vb.)
+- [x] %10 / %50 / %100 veri boyutunda süreler (ajan + algoritma)
+- [x] Ana parametrenin etkisi
+- [x] Outlier adımı açık / kapalı karşılaştırması
+- [x] Bellek kullanımı, ölçeklenebilirlik
+- [x] LLM çağrı sayısı / süresi (ajan bazında)
+- [x] İstatistiksel anlamlılık testi
+- [x] Grafikler (bar, runtime eğrisi, vb.)
 
 ### Faz 6 – Rapor + teslim (11–13 Aralık)
 - [ ] Rapor (PDF'teki 6. bölüm maddelerinin hepsi)

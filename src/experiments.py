@@ -119,7 +119,8 @@ def plot_params(rows, figs):
         r = [x for x in rows if x["key"] == k]
         labels = [str(x["value"]) for x in r]
         xs = np.arange(len(r))
-        for i, (f, t) in enumerate([("test_macro_f1", "test macro-F1"), ("fit_seconds", "fit time (s)")]):
+        timing = ("predict_seconds", "predict time (s)") if k == "knn" else ("fit_seconds", "fit time (s)")
+        for i, (f, t) in enumerate([("test_macro_f1", "test macro-F1"), timing]):
             ax = axes[i, j]
             ax.plot(xs, [x[f] for x in r], marker="o", lw=2, ms=6, color=C[k])
             best = int(np.argmax([x["test_macro_f1"] for x in r]))
@@ -132,7 +133,7 @@ def plot_params(rows, figs):
         axes[1, j].set_xlabel(r[0]["parameter"])
     fig.tight_layout()
     _save(fig, "fig_param_effect.png", "Effect of the main parameter (trained on the full cleaned training set, "
-                                       "scored on the test set)", figs)
+                                       "scored on the test set; k-NN: prediction time, its fit is only storing)", figs)
 
 
 # ---------------- C. outlier açık/kapalı ----------------

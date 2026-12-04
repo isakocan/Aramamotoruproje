@@ -1,0 +1,559 @@
+{
+  "created": "2026-12-04 19:13",
+  "full_run": "/Users/isakocan/Desktop/dersler/26-27/arama motoru/arama motoru proje/runs/20261204-190311-exp-100",
+  "figures": {
+    "fig_llm_calls.png": "LLM usage per agent in one full agent run",
+    "fig_agent_times.png": "Execution time of each task agent for 10%, 50% and 100% of the data",
+    "fig_scaling.png": "Scaling with training-set size (10%, 50%, 100% of the 50k balanced sample)",
+    "fig_metrics.png": "Test-set quality, 100% run",
+    "fig_confusion.png": "Confusion matrices, 100% run (row-normalised)",
+    "fig_per_class_f1.png": "Per-star F1, 100% run",
+    "fig_time_memory.png": "Time and memory, 100% run",
+    "fig_param_effect.png": "Effect of the main parameter (trained on the full cleaned training set, scored on the test set; k-NN: prediction time, its fit is only storing)",
+    "fig_outlier_effect.png": "Effect of removing the outliers found by the Outlier Detection agent"
+  },
+  "tables": {
+    "D. LLM calls per agent": [
+      {
+        "agent": "main_agent",
+        "calls": 16,
+        "llm_seconds": 34.6,
+        "agent_wall_seconds": null,
+        "times_started": null,
+        "input_tokens": 123108,
+        "output_tokens": 2220,
+        "argument_fixes": 1
+      },
+      {
+        "agent": "transformation",
+        "calls": 6,
+        "llm_seconds": 11.5,
+        "agent_wall_seconds": 12.6,
+        "times_started": 1,
+        "input_tokens": 19236,
+        "output_tokens": 1098,
+        "argument_fixes": 1
+      },
+      {
+        "agent": "filtering",
+        "calls": 5,
+        "llm_seconds": 11.0,
+        "agent_wall_seconds": 11.2,
+        "times_started": 1,
+        "input_tokens": 14584,
+        "output_tokens": 686,
+        "argument_fixes": 0
+      },
+      {
+        "agent": "feature_extraction",
+        "calls": 3,
+        "llm_seconds": 11.0,
+        "agent_wall_seconds": 16.6,
+        "times_started": 1,
+        "input_tokens": 7288,
+        "output_tokens": 633,
+        "argument_fixes": 0
+      },
+      {
+        "agent": "outlier_detection",
+        "calls": 4,
+        "llm_seconds": 6.0,
+        "agent_wall_seconds": 7.3,
+        "times_started": 2,
+        "input_tokens": 8540,
+        "output_tokens": 525,
+        "argument_fixes": 0
+      },
+      {
+        "agent": "algorithm_execution",
+        "calls": 4,
+        "llm_seconds": 7.2,
+        "agent_wall_seconds": 564.1,
+        "times_started": 2,
+        "input_tokens": 8293,
+        "output_tokens": 647,
+        "argument_fixes": 0
+      },
+      {
+        "agent": "evaluation",
+        "calls": 6,
+        "llm_seconds": 15.4,
+        "agent_wall_seconds": 30.1,
+        "times_started": 2,
+        "input_tokens": 13915,
+        "output_tokens": 1493,
+        "argument_fixes": 2
+      }
+    ],
+    "D. Agent run overview": [
+      {
+        "run": "20261204-185008-agents",
+        "llm_calls": 44,
+        "llm_seconds": 96.7,
+        "user_turns": 2,
+        "questions": 2,
+        "refusals": 0,
+        "total_seconds": 676.6
+      }
+    ],
+    "A. Task agent time by data size (s)": [
+      {
+        "data_fraction": 0.1,
+        "run": "20261204-184526-agents",
+        "transformation": 7.0,
+        "filtering": 3.8,
+        "feature_extraction": 8.4,
+        "outlier_detection": 6.2,
+        "algorithm_execution": 14.6,
+        "evaluation": 2.7,
+        "main_agent_total_s": 64.3,
+        "user_wait_s": 0.0
+      },
+      {
+        "data_fraction": 0.5,
+        "run": "20261204-184700-agents",
+        "transformation": 6.6,
+        "filtering": 8.3,
+        "feature_extraction": 10.6,
+        "outlier_detection": 6.0,
+        "algorithm_execution": 85.2,
+        "evaluation": 4.6,
+        "main_agent_total_s": 158.3,
+        "user_wait_s": 0.0
+      },
+      {
+        "data_fraction": 1.0,
+        "run": "20261204-185008-agents",
+        "transformation": 12.6,
+        "filtering": 11.2,
+        "feature_extraction": 16.6,
+        "outlier_detection": 7.3,
+        "algorithm_execution": 287.4,
+        "evaluation": 13.5,
+        "main_agent_total_s": 366.8,
+        "user_wait_s": 0.0
+      }
+    ],
+    "A. Scaling: per algorithm": [
+      {
+        "data_fraction": 0.1,
+        "train_records": 3912,
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "search_seconds": 3.67,
+        "fit_seconds_per_fold": 0.243,
+        "predict_seconds": 0.0,
+        "peak_memory_mb": 7.8,
+        "best_params": "{\"max_depth\": null}",
+        "cv_macro_f1": 0.3869,
+        "test_macro_f1": 0.3797,
+        "test_accuracy": 0.381
+      },
+      {
+        "data_fraction": 0.1,
+        "train_records": 3912,
+        "algorithm": "k-NN",
+        "key": "knn",
+        "search_seconds": 0.49,
+        "fit_seconds_per_fold": 0.001,
+        "predict_seconds": 0.052,
+        "peak_memory_mb": 50.5,
+        "best_params": "{\"n_neighbors\": 31}",
+        "cv_macro_f1": 0.5133,
+        "test_macro_f1": 0.4647,
+        "test_accuracy": 0.474
+      },
+      {
+        "data_fraction": 0.1,
+        "train_records": 3912,
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "search_seconds": 7.29,
+        "fit_seconds_per_fold": 0.333,
+        "predict_seconds": 0.012,
+        "peak_memory_mb": 8.4,
+        "best_params": "{\"n_estimators\": 100}",
+        "cv_macro_f1": 0.5055,
+        "test_macro_f1": 0.5103,
+        "test_accuracy": 0.512
+      },
+      {
+        "data_fraction": 0.5,
+        "train_records": 19455,
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "search_seconds": 35.18,
+        "fit_seconds_per_fold": 1.525,
+        "predict_seconds": 0.001,
+        "peak_memory_mb": 43.3,
+        "best_params": "{\"max_depth\": 20}",
+        "cv_macro_f1": 0.4319,
+        "test_macro_f1": 0.4443,
+        "test_accuracy": 0.4384
+      },
+      {
+        "data_fraction": 0.5,
+        "train_records": 19455,
+        "algorithm": "k-NN",
+        "key": "knn",
+        "search_seconds": 11.48,
+        "fit_seconds_per_fold": 0.003,
+        "predict_seconds": 1.66,
+        "peak_memory_mb": 1131.1,
+        "best_params": "{\"n_neighbors\": 31}",
+        "cv_macro_f1": 0.5315,
+        "test_macro_f1": 0.5212,
+        "test_accuracy": 0.5286
+      },
+      {
+        "data_fraction": 0.5,
+        "train_records": 19455,
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "search_seconds": 35.72,
+        "fit_seconds_per_fold": 4.374,
+        "predict_seconds": 0.066,
+        "peak_memory_mb": 43.4,
+        "best_params": "{\"n_estimators\": 300}",
+        "cv_macro_f1": 0.5403,
+        "test_macro_f1": 0.5383,
+        "test_accuracy": 0.5416
+      },
+      {
+        "data_fraction": 1.0,
+        "train_records": 38894,
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "search_seconds": 112.57,
+        "fit_seconds_per_fold": 4.468,
+        "predict_seconds": 0.002,
+        "peak_memory_mb": 91.2,
+        "best_params": "{\"max_depth\": 20}",
+        "cv_macro_f1": 0.4472,
+        "test_macro_f1": 0.4608,
+        "test_accuracy": 0.4555
+      },
+      {
+        "data_fraction": 1.0,
+        "train_records": 38894,
+        "algorithm": "k-NN",
+        "key": "knn",
+        "search_seconds": 50.77,
+        "fit_seconds_per_fold": 0.009,
+        "predict_seconds": 5.535,
+        "peak_memory_mb": 2507.0,
+        "best_params": "{\"n_neighbors\": 31}",
+        "cv_macro_f1": 0.5308,
+        "test_macro_f1": 0.5275,
+        "test_accuracy": 0.5342
+      },
+      {
+        "data_fraction": 1.0,
+        "train_records": 38894,
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "search_seconds": 140.23,
+        "fit_seconds_per_fold": 16.72,
+        "predict_seconds": 0.203,
+        "peak_memory_mb": 91.3,
+        "best_params": "{\"n_estimators\": 300}",
+        "cv_macro_f1": 0.5528,
+        "test_macro_f1": 0.5549,
+        "test_accuracy": 0.5578
+      }
+    ],
+    "A. Scaling: pipeline step times (s)": [
+      {
+        "data_fraction": 0.1,
+        "train_records": 3912,
+        "transformation": 0.83,
+        "filtering": 0.16,
+        "feature_extraction": 0.67,
+        "outlier_detection": 0.03,
+        "outlier_apply": 0.09,
+        "algorithm_execution": 11.55,
+        "evaluation": 0.1,
+        "total": 13.43
+      },
+      {
+        "data_fraction": 0.5,
+        "train_records": 19455,
+        "transformation": 0.79,
+        "filtering": 0.13,
+        "feature_extraction": 2.88,
+        "outlier_detection": 0.09,
+        "outlier_apply": 0.48,
+        "algorithm_execution": 84.29,
+        "evaluation": 2.2,
+        "total": 90.86
+      },
+      {
+        "data_fraction": 1.0,
+        "train_records": 38894,
+        "transformation": 0.88,
+        "filtering": 0.14,
+        "feature_extraction": 5.64,
+        "outlier_detection": 0.17,
+        "outlier_apply": 1.01,
+        "algorithm_execution": 309.86,
+        "evaluation": 9.27,
+        "total": 326.97
+      }
+    ],
+    "E. Significance (corrected resampled t-test, 5-fold CV macro-F1)": [
+      {
+        "a": "Decision Tree",
+        "b": "k-NN",
+        "t": -14.675,
+        "p_value": 0.00013,
+        "significant": true,
+        "better": "k-NN"
+      },
+      {
+        "a": "Decision Tree",
+        "b": "Random Forest",
+        "t": -32.361,
+        "p_value": 1e-05,
+        "significant": true,
+        "better": "Random Forest"
+      },
+      {
+        "a": "k-NN",
+        "b": "Random Forest",
+        "t": -3.786,
+        "p_value": 0.01933,
+        "significant": true,
+        "better": "Random Forest"
+      }
+    ],
+    "B. Main-parameter effect": [
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": 5,
+        "test_macro_f1": 0.353,
+        "fit_seconds": 1.05,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": 10,
+        "test_macro_f1": 0.4286,
+        "fit_seconds": 3.05,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": 20,
+        "test_macro_f1": 0.4608,
+        "fit_seconds": 6.67,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": 40,
+        "test_macro_f1": 0.4454,
+        "fit_seconds": 10.83,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": 80,
+        "test_macro_f1": 0.4382,
+        "fit_seconds": 14.19,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "parameter": "max_depth",
+        "value": "None",
+        "test_macro_f1": 0.4357,
+        "fit_seconds": 14.54,
+        "predict_seconds": 0.0
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 1,
+        "test_macro_f1": 0.4529,
+        "fit_seconds": 0.0,
+        "predict_seconds": 4.07
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 5,
+        "test_macro_f1": 0.4986,
+        "fit_seconds": 0.01,
+        "predict_seconds": 6.1
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 11,
+        "test_macro_f1": 0.518,
+        "fit_seconds": 0.01,
+        "predict_seconds": 5.9
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 21,
+        "test_macro_f1": 0.5253,
+        "fit_seconds": 0.0,
+        "predict_seconds": 5.88
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 31,
+        "test_macro_f1": 0.5275,
+        "fit_seconds": 0.0,
+        "predict_seconds": 5.81
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 51,
+        "test_macro_f1": 0.5293,
+        "fit_seconds": 0.0,
+        "predict_seconds": 5.77
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "parameter": "n_neighbors",
+        "value": 101,
+        "test_macro_f1": 0.5292,
+        "fit_seconds": 0.0,
+        "predict_seconds": 5.8
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 10,
+        "test_macro_f1": 0.5116,
+        "fit_seconds": 0.88,
+        "predict_seconds": 0.01
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 50,
+        "test_macro_f1": 0.5477,
+        "fit_seconds": 5.75,
+        "predict_seconds": 0.05
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 100,
+        "test_macro_f1": 0.5495,
+        "fit_seconds": 10.42,
+        "predict_seconds": 0.07
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 200,
+        "test_macro_f1": 0.5524,
+        "fit_seconds": 20.83,
+        "predict_seconds": 0.12
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 300,
+        "test_macro_f1": 0.5549,
+        "fit_seconds": 30.58,
+        "predict_seconds": 0.19
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "parameter": "n_estimators",
+        "value": 500,
+        "test_macro_f1": 0.5598,
+        "fit_seconds": 52.85,
+        "predict_seconds": 0.39
+      }
+    ],
+    "C. Outlier step on/off": [
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "setting": "with outlier removal",
+        "train_records": 38894,
+        "test_macro_f1": 0.4608,
+        "test_accuracy": 0.4555,
+        "fit_seconds": 6.49
+      },
+      {
+        "algorithm": "Decision Tree",
+        "key": "decision_tree",
+        "setting": "without outlier removal",
+        "train_records": 40000,
+        "test_macro_f1": 0.4557,
+        "test_accuracy": 0.4505,
+        "fit_seconds": 6.74
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "setting": "with outlier removal",
+        "train_records": 38894,
+        "test_macro_f1": 0.5275,
+        "test_accuracy": 0.5342,
+        "fit_seconds": 0.0
+      },
+      {
+        "algorithm": "k-NN",
+        "key": "knn",
+        "setting": "without outlier removal",
+        "train_records": 40000,
+        "test_macro_f1": 0.5264,
+        "test_accuracy": 0.5332,
+        "fit_seconds": 0.01
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "setting": "with outlier removal",
+        "train_records": 38894,
+        "test_macro_f1": 0.5549,
+        "test_accuracy": 0.5578,
+        "fit_seconds": 28.24
+      },
+      {
+        "algorithm": "Random Forest",
+        "key": "random_forest",
+        "setting": "without outlier removal",
+        "train_records": 40000,
+        "test_macro_f1": 0.5583,
+        "test_accuracy": 0.5616,
+        "fit_seconds": 37.03
+      }
+    ]
+  }
+}

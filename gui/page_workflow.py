@@ -32,6 +32,10 @@ with st.sidebar:
     st.caption("Görev ajanları: " + cfg0["llm"]["model"].split("/")[-1])
     st.markdown("**Görev ajanları**")
     enabled = {k: st.toggle(t, value=cfg0["agents"]["enabled"][k], key=f"en_{k}") for k, t in TASKS}
+    off = [t for k, t in TASKS if not enabled[k]]
+    if off:
+        st.caption("Kapalı: " + ", ".join(off) + ". Outlier Detection kapalıysa eğitim temizlenmemiş veriyle yapılır; "
+                   "1–3 veya 5 kapalıysa sonraki ajanlar onların çıktısı olmadan çalışamaz.")
     running = ss.thread is not None and ss.thread.is_alive()
     if st.button("🆕 Yeni iş akışı", width="stretch", disabled=running):
         ss.sess, ss.thread = None, None
