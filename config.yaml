@@ -1,0 +1,88 @@
+# BLM3120 – tüm parametreler tek yerde.
+# Demo'da değişiklik: ilgili satırı değiştir, workflow'u (ya da sadece ilgili ajanları) tekrar çalıştır.
+
+data:
+  raw_dir: data/raw
+  source_url: https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari
+  download_base: https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari/resolve/main/data
+  splits: [train, valid, test]
+
+run:
+  runs_dir: runs
+  seed: 42
+  data_fraction: 1.0          # %10 / %50 / %100 deneyleri: 0.1 / 0.5 / 1.0
+
+transformation:
+  collapse_repeats: true      # "süpeeeer" -> "süpeer"
+  turkish_lowercase: true     # İ->i, I->ı
+
+filtering:
+  min_words: 2                # bundan kısa yorumlar atılır
+  drop_conflicting_duplicates: true   # aynı metin farklı yıldız -> hepsi atılır
+  per_class: 10000            # her yıldızdan örnek sayısı (data_fraction ile çarpılır)
+  test_size: 0.2
+
+features:
+  word_ngram: [1, 2]
+  word_max_features: 30000
+  char_ngram: [3, 5]
+  char_max_features: 30000
+  min_df: 3
+  select_k: 5000              # chi2 ile seçilen TF-IDF özellik sayısı
+  handcrafted: true           # uzunluk, ünlem, büyük harf, emoji, olumsuzluk
+
+outliers:
+  enabled: true
+  length_iqr_k: 3.0           # kelime sayısı > Q3 + k*IQR -> outlier
+  contradiction: true         # metni yıldızıyla çelişen yorumlar
+  contradiction_min_gap: 3    # |tahmin - etiket| >= 3 yıldız
+  contradiction_min_prob: 0.6 # yardımcı modelin tahmine güveni
+
+algorithms:
+  decision_tree:
+    enabled: true
+    role: baseline
+    grid: {max_depth: [20, 40, null]}
+    fixed: {min_samples_leaf: 2}
+  knn:
+    enabled: true
+    role: alternative
+    grid: {n_neighbors: [5, 15, 31]}
+    fixed: {metric: cosine, weights: distance, algorithm: brute}
+  random_forest:
+    enabled: true
+    role: advanced
+    grid: {n_estimators: [100, 300]}
+    fixed: {max_features: sqrt, n_jobs: -1}
+  naive_bayes:                # ek referans, varsayılan olarak kapalı
+    enabled: false
+    role: extra
+    grid: {alpha: [0.1, 0.5, 1.0]}
+    fixed: {}
+
+evaluation:
+  cv_folds: 5
+  scoring: f1_macro
+  alpha: 0.05                 # anlamlılık düzeyi
+  n_examples: 8               # gösterilecek örnek tahmin sayısı
+
+llm:
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key_env: NVIDIA_API_KEY
+  model: nvidia/nemotron-3.5-lightning-30b-a3b
+  main_model: nvidia/nemotron-3.5-lightning-30b-a3b
+  temperature: 0.2
+  max_tokens: 2048
+  enable_thinking: false
+
+agents:
+  max_steps: 8                # görev ajanı başına en fazla LLM adımı
+  main_max_steps: 40
+  max_retries: 2              # başarısız görev en fazla kaç kez tekrar
+  enabled:                    # bir ajanı kapatmak için false yap
+    transformation: true
+    filtering: true
+    feature_extraction: true
+    outlier_detection: true
+    algorithm_execution: true
+    evaluation: true

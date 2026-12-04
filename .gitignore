@@ -10,6 +10,7 @@ venv/
 # Veri ve çalışma çıktıları (büyük dosyalar repoya girmesin)
 data/
 workspace/
+runs/
 *.jsonl
 
 # Ders dokümanı (herkeste var)
