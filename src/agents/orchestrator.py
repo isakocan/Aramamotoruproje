@@ -35,7 +35,7 @@ Workflow order: 1 transformation_agent -> 2 filtering_agent -> 3 feature_extract
 4 outlier_detection_agent (detect, then apply the user's decision) -> 5 algorithm_execution_agent -> 6 evaluation_agent.
 
 Rules:
-- The user talks only to you. ALWAYS reply to the user in the user's language (usually Turkish).
+- The user talks only to you. ALWAYS write to the user (answers AND ask_user questions) in the user's language (usually Turkish).
 - Before starting a new workflow, present a short numbered plan and call ask_user(kind="plan") to get approval.
 - Start exactly ONE task agent per step and wait for its report. Read the report, decide if it is acceptable
   (status OK, sensible numbers). If it FAILED, retry that task (max {max_retries} retries) with a corrected instruction.
@@ -156,6 +156,11 @@ def build_main_agent(state: WorkflowState) -> ToolCallingAgent:
             question: The question to the user, in the user's language.
             kind: One of "plan", "outlier_removal", "other".
         """
+        if kind == "plan" and not re.search(r"(^|\n)\s*(1[.)]|-|•)", question):
+            msg = ("REFUSED: a plan question must list the numbered workflow steps (1. ... 2. ...) and then ask for "
+                   "approval, in the user's language.")
+            state.emit("refused", "main_agent", msg)
+            return msg
         outlier_q = kind == "outlier_removal" or (kind != "plan" and "outlier" in question.lower())
         if outlier_q and state.status.get("outlier_detection") == "pending":
             msg = ("REFUSED: do not ask the user yet. Call outlier_detection_agent first (it only detects and "

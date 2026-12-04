@@ -50,28 +50,35 @@ def short(s: str, n: int) -> str:
 
 
 def llm_example(run: Path) -> str:
-    """Filtering ajanının ilk ve son LLM çağrısı: gönderilen mesajlar ve gelen cevap."""
+    """Filtering ajanının ilk LLM çağrısı (görev → tool çağrısı) ve son çağrısı (tool sonucu → rapor), kısaltılmış."""
     calls = [c for c in jl(run / "llm_calls.jsonl") if c["agent"] == "filtering"]
     if not calls:
         return "<p>(no calls)</p>"
+
+    def text(m):
+        c = m.get("content")
+        if isinstance(c, list):
+            c = " ".join(x.get("text", "") for x in c if isinstance(x, dict))
+        return " ".join(str(c).split())
+
     parts = []
-    for c in (calls[0], calls[-1]):
-        lines = [f"# call at {c['time'][11:]} · agent={c['agent']} · {c['duration_s']} s · "
-                 f"tokens in/out {c.get('input_tokens')}/{c.get('output_tokens')} · tools offered: "
-                 f"{', '.join(c.get('tools_offered', []))}"]
-        for m in c["messages_sent"]:
-            role = m.get("role")
-            content = m.get("content")
-            if isinstance(content, list):
-                content = " ".join(x.get("text", "") for x in content if isinstance(x, dict))
-            n = 260 if role == "system" else 520
-            lines.append(f"[{role}] {short(content, n)}")
-        a = c["answer"] or {}
-        if a.get("tool_calls"):
-            for t in a["tool_calls"]:
-                lines.append(f"[LLM answer → tool call] {t['name']}({json.dumps(t['arguments'], ensure_ascii=False)})")
+    for c, keep in ((calls[0], None), (calls[-1], 1)):
+        msgs = c["messages_sent"]
+        lines = [f"# LLM call · agent={c['agent']} · {c['duration_s']} s · tokens in/out "
+                 f"{c.get('input_tokens')}/{c.get('output_tokens')} · tools offered: {', '.join(c.get('tools_offered', []))}"]
+        if keep is None:
+            for m in msgs:
+                lines.append(f"[{m.get('role')}] {short(text(m), 230 if m.get('role') == 'system' else 330)}")
         else:
-            lines.append(f"[LLM answer] {short(a.get('content'), 400)}")
+            lines.append(f"[… {len(msgs) - keep} earlier messages: system prompt, task, tool call …]")
+            for m in msgs[-keep:]:
+                lines.append(f"[{m.get('role')}] {short(text(m), 420)}")
+        a = c["answer"] or {}
+        for t in a.get("tool_calls") or []:
+            args = json.dumps(t["arguments"], ensure_ascii=False)
+            lines.append(f"[LLM answer → tool call] {t['name']}({short(args, 420)})")
+        if not a.get("tool_calls"):
+            lines.append(f"[LLM answer] {short(a.get('content'), 300)}")
         parts.append("\n".join(lines))
     return "<pre class='log'>" + E("\n\n".join(parts)) + "</pre>"
 
@@ -85,9 +92,9 @@ def dialogue(run: Path) -> str:
         elif k == "question":
             out.append(f"<p class='m'><b>Main agent (question):</b> {E(e['content'])}</p>".replace("\n", "<br>"))
         elif k == "final":
-            out.append(f"<p class='m'><b>Main agent:</b> {E(short(e['content'], 900))}</p>".replace("\n", "<br>"))
+            out.append(f"<p class='m'><b>Main agent:</b> {E(short(e["content"], 650))}</p>".replace("\n", " "))
         elif k == "start":
-            out.append(f"<p class='s'>→ start <b>{E(e.get('to', ''))}</b>: {E(short(e['content'], 160))}</p>")
+            out.append(f"<p class='s'>→ start <b>{E(e.get('to', ''))}</b>: {E(short(e['content'], 110))}</p>")
         elif k == "report":
             out.append(f"<p class='s'>← report from <b>{E(e['agent'])}</b> ({e.get('status')}, {e.get('seconds')} s)</p>")
         elif k == "config":

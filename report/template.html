@@ -117,20 +117,27 @@ and re-runs only the needed agents), from the GUI sidebar (data fraction, main-a
 <p>Each agent sends the LLM its role and rules (system prompt below), the JSON schema of the tools it may use (for the main
 agent: the six task agents), its task, and the memory of previous steps with their results; the LLM answers with one tool
 call or <code>final_answer</code> (the report). Prompts are in English (the LLM follows English rules more reliably); the main
-agent answers in the user's language. Main-agent prompt:</p>
-{{PROMPTS}}
+agent answers in the user's language. The full prompts of the main agent and of the six task agents are in Appendix A.</p>
 <p><b>Safeguards in code.</b> (1) <i>Number check</i>: a <code>final_answer_check</code> rejects a report if it contains a
 decimal number that does not occur in any tool result (Turkish decimal comma, thousands separators, percentages next to
 "%" and MB→GB are recognised); after 3 rejections the answer is accepted but the unverifiable numbers are marked in the
 GUI. (2) <i>Tool-used check</i>: a task agent cannot finish before a successful tool call. (3) <i>Argument sanitiser</i>:
 the model sometimes sends <code>{"arguments": "{…}"}</code> or invented keys like <code>parameter_1</code>; these are unwrapped
 or dropped before the call and counted in the log. (4) A repeated identical tool call returns the cached result.</p>
-<p><b>Example of the messages exchanged with the LLM</b> (Filtering agent, run <code>{{AGENT_RUN}}</code>; long texts shortened):</p>
-{{LLM_EXAMPLE}}
+<p>An example of the messages exchanged between the Filtering agent and the LLM (first call: role, rules, task → tool call;
+last call: tool result → report) is given in Appendix B.</p>
 
 <h2>6. Interaction example (user ↔ application)</h2>
-<p>Full-data run with a follow-up request (<code>{{AGENT_RUN}}</code>; agent reports and long texts shortened):</p>
-<div class="dialog">{{DIALOGUE}}</div>
+<p>In a live GUI run with 10% of the data the user types the task in Turkish and the main agent answers with a numbered six-step
+plan and "Bu planı onaylamak ister misiniz? (Evet/Hayır)"; after "evet" it starts the agents one by one, and after detection it asks
+"88 outliers detected (72 by length >54 words, 16 by label contradiction). Remove them or keep them?". In the full-data run used for the
+measurements (log in Appendix C), the answers were given automatically ("evet", "evet"): the agent asked
+"1106 outliers flagged (880 length-based, 230 contradiction-based). Would you like to remove these outliers or keep them?", removed them
+after the approval, trained and evaluated, and wrote a Turkish summary. The follow-up "k-NN için k değerlerini 5 ve 11 olarak değiştirip son
+iki ajanı tekrar çalıştır" made it call <code>update_config</code> (n_neighbors [5, 15, 31] → [5, 11]) and re-run only agents 5 and 6.
+The LLM is not perfectly consistent: in that run its "plan" question asked for information about the dataset instead of listing the
+steps, and the outlier question was in English although the user wrote Turkish. A code rule now refuses a plan question without
+numbered steps.</p>
 
 <h2>7. Algorithms</h2>
 <p>All three receive the same 5,005-dimensional sparse vectors, the same training rows and the same CV folds; <i>n</i> =
@@ -166,7 +173,7 @@ scores and t-tests, example predictions with search, agent reports, the experime
 <figure><img src="img/gui_dataset.png" style="width:92%"><figcaption>Figure 2. Screen 1 – Dataset Manager.</figcaption></figure>
 <figure><img src="img/gui_workflow.png" style="width:92%"><figcaption>Figure 3. Screen 2 – Workflow Runner &amp; Agent Monitor
 after a full workflow (agent cards, chat, message timeline, LLM calls).</figcaption></figure>
-<figure><img src="img/gui_results.png" style="width:92%"><figcaption>Figure 4. Screen 3 – Results &amp; Analysis.</figcaption></figure>
+<figure><img src="img/gui_results.png" style="width:92%"><figcaption>Figure 4. Screen 3 – Results &amp; Analysis for the same run after the follow-up request (k-NN re-run with k ∈ {5, 11}, so k-NN shows 0.518 instead of 0.528 with k = 31).</figcaption></figure>
 <div class="two">
 <figure><img src="img/gui_results_confusion.png"><figcaption>Figure 5. Confusion matrices tab.</figcaption></figure>
 <figure><img src="img/gui_results_examples.png"><figcaption>Figure 6. Example predictions tab.</figcaption></figure>
@@ -183,17 +190,15 @@ after a full workflow (agent cards, chat, message timeline, LLM calls).</figcapt
 <h3>9.2 Statistical significance</h3>
 {{T_SIG}}
 <h3>9.3 Execution time for different data sizes and memory</h3>
-<p>Each size is a fresh run of the whole pipeline on 10%, 50% and 100% of the balanced 50k sample (same seed).</p>
-{{T_SCALING}}
+<p>Each size is a fresh run of the whole pipeline on 10%, 50% and 100% of the balanced 50k sample (same seed); the full
+per-algorithm table and the tool time of every pipeline step are in Appendix D.</p>
 <figure><img src="../experiments/fig_scaling.png" style="width:100%"><figcaption>Figure 10. Search time, prediction time, peak memory and
 quality against training-set size.</figcaption></figure>
-<p>Tool time per pipeline step (seconds):</p>
-{{T_STEPS}}
 <p>Wall-clock time of each <b>task agent</b> in real agent runs (LLM reasoning + tool), seconds:</p>
 {{T_AGENTS}}
 <figure><img src="../experiments/fig_agent_times.png" style="width:85%"><figcaption>Figure 11. Task agent execution time by data size (symlog scale).</figcaption></figure>
 <h3>9.4 Effect of the main parameter</h3>
-{{T_PARAMS}}
+<p>Each model is trained on the full cleaned training set with one parameter changed and scored on the test set (table in Appendix D).</p>
 <figure><img src="../experiments/fig_param_effect.png" style="width:100%"><figcaption>Figure 12. Test macro-F1 (top) and fit time (bottom)
 against max_depth, k and the number of trees.</figcaption></figure>
 <h3>9.5 Effect of the outlier detection step</h3>
@@ -206,7 +211,29 @@ against max_depth, k and the number of trees.</figcaption></figure>
 <figure><img src="../experiments/fig_llm_calls.png" style="width:100%"><figcaption>Figure 14. LLM calls, LLM time and output tokens per agent.</figcaption></figure>
 
 <h2>10. Discussion</h2>
-{{DISCUSSION}}
+<p><b>Best algorithm.</b> Random Forest is the best on every measure (macro-F1 0.555, accuracy 0.558, ±1-star accuracy 0.893),
+followed by k-NN (0.528) and the single Decision Tree (0.461); all three pairwise differences are significant (p ≤ 0.019).
+Averaging 300 decorrelated trees removes most of the variance that makes a single tree over-fit rare n-grams: the single tree
+peaks at depth 20 and gets worse when it grows deeper (0.436 unlimited), while the forest keeps improving with more trees
+(0.512 with 10 → 0.560 with 500). k-NN works surprisingly well because cosine similarity on word + character TF-IDF finds
+reviews with the same wording ("kargo hızlı", "iade ettim"); it needs a large k (≥21) to smooth the noisy labels, and its quality
+flattens after k ≈ 31.</p>
+<p><b>Where all models fail.</b> 1★ and 5★ are recognised best; 2★–4★ are confused with their neighbours (Figures 8–9), because
+the text of a 2★ and a 3★ review often expresses the same mixed opinion. This is why accuracy is only ~0.56 on five balanced
+classes (chance = 0.20), but ±1-star accuracy is 0.83–0.89: most errors are one star off.</p>
+<p><b>Trade-offs.</b> k-NN has almost no training cost but the highest prediction cost and memory: prediction time and peak memory
+grow linearly with the training set (0.05 s / 51 MB at 10% → 5.5 s / 2.5 GB at 100%), so it does not scale to millions of
+reviews without approximate nearest-neighbour search. The trees are the opposite: slow to train (Random Forest 140 s for the grid
+search at 100%, growing with the number of trees) but predicting 10,000 reviews in 0.2 s with ~90 MB. With less data the
+ranking stays the same but k-NN suffers most (macro-F1 0.465 at 10% vs 0.528 at 100%), and on the 10% sample k-NN and Random Forest are
+no longer significantly different. The <b>outlier step</b> removed 1,106 of 40,000 training reviews (2.8%); it slightly helps the
+Decision Tree (+0.005 macro-F1) and k-NN (+0.001) and slightly hurts the Random Forest (−0.003): bagging is already robust to a
+few noisy labels, and very long reviews still carry useful information. The step is therefore cheap and safe but not decisive here.</p>
+<p><b>Agents.</b> Every number the agents reported came from the tools. A full workflow costs 40–45 LLM calls (≈97 s of LLM time); the
+LLM overhead is roughly constant (≈5–15 s per task agent), so it dominates on small data, while on the full data 78% of the
+workflow time is the Algorithm Execution tool. The main agent uses the most tokens because its memory grows with every report.
+A remaining weakness is reasoning, not numbers: in one run the main agent called a difference "significant" although the quoted
+p-value was 0.597.</p>
 
 <h2>11. Technical challenges and solutions</h2>
 <ul>
@@ -229,6 +256,28 @@ shared state, and user answers travel to the waiting <code>ask_user</code> call 
 </ul>
 
 <h2>12. Conclusions and future work</h2>
-{{CONCLUSION}}
+<p>We built a complete multi-agent data science workflow with smolagents in which a main agent plans the work, gets the user's approval,
+starts six task agents one at a time, checks their reports and answers follow-up requests such as "change k and re-run the last two
+agents". All computation lives in tools, the numbers in reports are verified against the tool results, and every message and LLM call
+is logged and visible in a three-screen Streamlit GUI. On 50,000 balanced Turkish reviews, Random Forest predicts the exact star with
+macro-F1 0.555 and is within one star 89% of the time, significantly better than k-NN (0.528) and the Decision Tree baseline (0.461).
+<b>Future work:</b> a Turkish transformer (BERTurk) or linear models (SVM, logistic regression) as stronger baselines; treating stars as
+ordinal (regression or ordinal loss); approximate nearest-neighbour search for k-NN; aspect-level analysis (shipping, quality, price);
+and a stronger LLM or structured outputs for the main agent's reasoning.</p>
 
+<h2 class="pb">Appendix A. Prompts</h2>
+{{PROMPTS}}
+<h2>Appendix B. Example of the messages between an agent and the LLM</h2>
+<p>Filtering agent, run <code>{{AGENT_RUN}}</code>; long texts shortened.</p>
+{{LLM_EXAMPLE}}
+<h2>Appendix C. User ↔ application interaction (full log)</h2>
+<p>Full-data run with a follow-up request (<code>{{AGENT_RUN}}</code>); start messages and long answers shortened.</p>
+<div class="dialog">{{DIALOGUE}}</div>
+<h2>Appendix D. Detailed performance tables</h2>
+<h3>D.1 Scaling per algorithm</h3>
+{{T_SCALING}}
+<h3>D.2 Tool time per pipeline step (s)</h3>
+{{T_STEPS}}
+<h3>D.3 Main-parameter effect</h3>
+{{T_PARAMS}}
 </body></html>

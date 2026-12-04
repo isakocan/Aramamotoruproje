@@ -18,6 +18,13 @@ def wait_idle(page, extra=2.0):
     time.sleep(extra)
 
 
+def pick(page, box, text):
+    box.click()
+    page.keyboard.type(text.split(" · ")[0])
+    time.sleep(0.5)
+    page.keyboard.press("Enter")
+
+
 def shot(page, name, full=True):
     page.screenshot(path=str(OUT / name), full_page=full)
     print("saved", name)
@@ -43,8 +50,7 @@ def main():
         page.goto(a.url + "/page_workflow")
         wait_idle(page, 4)
         if a.run:
-            page.locator('[data-testid="stSelectbox"]').last.click()
-            page.get_by_role("option", name=a.run).first.click()
+            pick(page, page.locator('[data-testid="stSelectbox"]').last, a.run)
             wait_idle(page, 3)
         page.set_viewport_size({"width": 1440, "height": 1500})
         shot(page, "gui_workflow.png")
@@ -53,8 +59,7 @@ def main():
         page.goto(a.url + "/page_results")
         wait_idle(page, 4)
         if a.run:
-            page.locator('[data-testid="stSelectbox"]').first.click()
-            page.get_by_role("option", name=a.run).first.click()
+            pick(page, page.locator('[data-testid="stSelectbox"]').first, a.run)
             wait_idle(page, 3)
         shot(page, "gui_results.png", full=False)
         for tab, name in [("Confusion matrix", "gui_results_confusion.png"), ("Örnek tahminler", "gui_results_examples.png"),
